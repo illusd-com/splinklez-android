@@ -67,7 +67,22 @@ class BusConfigActivity : ComponentActivity() {
 
         col.addView(ui.kicker("1", "縣市"), ui.lp(top = 18f))
         val pick = Spinner(this)
-        pick.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, CITY_NAMES)
+        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, CITY_NAMES) {
+            private fun paint(v: android.view.View, dropdown: Boolean): android.view.View {
+                val tv = v as? android.widget.TextView
+                tv?.setTextColor(ui.palette.text)
+                tv?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
+                if (dropdown) v.setBackgroundColor(ui.bg)
+                return v
+            }
+            override fun getView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View =
+                paint(super.getView(position, convertView, parent), false)
+            override fun getDropDownView(position: Int, convertView: android.view.View?, parent: android.view.ViewGroup): android.view.View =
+                paint(super.getDropDownView(position, convertView, parent), true)
+        }
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        pick.adapter = adapter
+        pick.backgroundTintList = android.content.res.ColorStateList.valueOf(ui.palette.text)
         pick.setSelection(CITY_NAMES.indexOf(city).coerceAtLeast(0))
         pick.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {

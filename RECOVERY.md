@@ -144,3 +144,11 @@ New Kotlin under `location/`; the recovered jar is untouched (it only calls the 
   關閉 / inline permission ask / inline 「一律允許」 hint. `LocateHooks` registers the permission launchers in `onActivityCreated`,
   relocates on resume and shows a small 「開啟自動定位」 chip at the lower left of 頭版 while the permission is still unanswered.
 * Manifest: ACCESS_FINE_LOCATION, ACCESS_BACKGROUND_LOCATION, `uses-feature location/gps required=false`.
+
+
+## 1.3.2 (versionCode 18): stale typoon, civic fixes, weather chart hook, rain + quakes
+
+* `/api/alerts/typhoon` (and `getTyphoons`) drop cyclones whose latest fix is older than 18 h, so the recovered 防災 `TyphoonPanel` and `Graph.api.typhoons()` hide Cempaka-style leftover products and `typhoonEmpty` can show 「目前沒有」.
+* `VersionPatch.hookTrend` replaces `WeatherDetailScreenKt.Trend` with `SpzWeatherKt.SpzTrend` (temp labels above points, hour labels on their own row, fewer ticks). Expected hooks is now 2.
+* `CivicBand` bottom padding is nav-bar insets + 168 dp. Bus widget city spinner uses dark text on cream. Almanac shows 月相 when the API sends it.
+* `AlertsExtras` adds a 最近的有感地震 list (`Graph.api.quakes()`) and an opt-in 下雨前提醒 row (`saveAlertPrefs`).

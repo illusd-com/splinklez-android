@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,8 +101,9 @@ fun CivicBand(
             }
         }
         HomeExtras.FooterLinks()
-        // The floating ＋ and 公告 buttons sit over the bottom of the page; let the last card scroll above them.
-        Spacer(Modifier.height(120.dp))
+        // The floating ＋ and 公告 buttons sit over the tab bar; leave room for nav insets + the pills + a line of source text.
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        Spacer(Modifier.height(168.dp))
     }
 }
 
@@ -318,10 +322,14 @@ private fun Body(id: String, city: String, d: JSONObject) {
                 d.optJSONObject("sun")?.takeIf { it.str("sunrise").isNotBlank() }?.let {
                     add("日出／日落" to "${it.str("sunrise")}\u3000${it.str("sunset")}\u3000晝長 ${it.str("dayLength")}")
                 }
+                d.optJSONObject("moon")?.takeIf { it.str("phase").isNotBlank() }?.let {
+                    add("月相" to "${it.str("phase")}\u3000照明 ${it.optInt("illumination")}%")
+                }
             }
             if (list.isNotEmpty()) Rows(list)
             val sunSrc = d.optJSONObject("sun")?.str("source").orEmpty()
-            Source(listOf(d.str("source"), sunSrc).filter { it.isNotBlank() }.joinToString("、"))
+            val moonSrc = d.optJSONObject("moon")?.str("source").orEmpty()
+            Source(listOf(d.str("source"), sunSrc, moonSrc).filter { it.isNotBlank() }.joinToString("、"))
             return
         }
         else -> {
