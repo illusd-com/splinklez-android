@@ -243,6 +243,12 @@
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".ux.NewsArticleActivity"
+            android:exported="false"
+            android:label="新聞"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ux.CardArrangeActivity"
             android:exported="false"
             android:label="調整卡片"

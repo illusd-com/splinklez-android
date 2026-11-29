@@ -28,6 +28,9 @@ import java.util.concurrent.TimeUnit
 class UpdateLogActivity : ComponentActivity() {
     private lateinit var ui: Ui
     private lateinit var col: LinearLayout
+    private lateinit var scroll: ScrollView
+    private var releasePage = 1
+    private var lastLog: JSONObject? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,7 +41,7 @@ class UpdateLogActivity : ComponentActivity() {
             val p = ui.px(22f)
             setPadding(p, ui.px(20f), p, ui.px(28f))
         }
-        val scroll = ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             setBackgroundColor(ui.bg)
             isFillViewport = true
             addView(col)
@@ -70,6 +73,8 @@ class UpdateLogActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val j = fetch()
+                lastLog = j
+                releasePage = 1
                 col.removeView(spin)
                 show(j)
             } catch (e: Exception) {
@@ -102,7 +107,19 @@ class UpdateLogActivity : ComponentActivity() {
         }
         col.addView(ui.text("已發行", 13f, ui.palette.accent, bold = true).apply { letterSpacing = 0.1f }, ui.lp(top = 22f))
         if (releases.length() == 0) col.addView(ui.text("目前還沒有更新紀錄。", 15f, ui.palette.dim), ui.lp(top = 10f))
-        for (k in 0 until releases.length()) releases.optJSONObject(k)?.let { entry(it, i++) }
+        val pageSize = 10
+        val limit = (releasePage * pageSize).coerceAtMost(releases.length())
+        for (k in 0 until limit) releases.optJSONObject(k)?.let { entry(it, i++) }
+        RecordFormat.pager(ui, scroll, hasMore = limit < releases.length(), showTop = limit > pageSize, onMore = {
+            releasePage += 1
+            lastLog?.let {
+                col.removeAllViews()
+                header()
+                show(it)
+            }
+        }, onTop = { }).let { bar ->
+            if (bar != null) col.addView(bar, ui.lp(top = 8f))
+        }
     }
 
     private fun entry(e: JSONObject, i: Int) {
@@ -124,16 +141,23 @@ class UpdateLogActivity : ComponentActivity() {
 
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(10f), 0, 0, ui.px(18f)) }
         val badge = when (e.optString("status")) { "planned" -> "規劃中"; "folded" -> "未單獨發行"; else -> if (current) "已發行・你正在用" else "已發行" }
-        card.addView(ui.kicker(e.optString("version"), badge))
         val at = e.optString("at")
         val date = if (at.isBlank()) "尚未排定日期" else runCatching {
             val d = OffsetDateTime.parse(at).atZoneSameInstant(ZoneId.of("Asia/Taipei"))
             "民國 ${d.year - 1911} 年 ${d.monthValue} 月 ${d.dayOfMonth} 日"
         }.getOrDefault(at)
-        card.addView(ui.text(date, 12f, ui.palette.dim), ui.lp(top = 2f))
-        e.optString("note").takeIf { it.isNotBlank() }?.let { card.addView(ui.text(it, 18f, bold = true, serif = true), ui.lp(top = 4f)) }
+        val title = e.optString("note").ifBlank { e.optString("version") }
         val items = e.optJSONArray("items") ?: JSONArray()
-        for (k in 0 until items.length()) {
+        val summary = buildString {
+            if (e.optString("version").isNotBlank() && e.optString("note").isNotBlank()) append(e.optString("version") + "　" + badge)
+            else append(badge)
+            val n = minOf(2, items.length())
+            for (k in 0 until n) { if (isNotEmpty()) append("　"); append(items.optString(k)) }
+        }
+        card.addView(ui.text(date, 12f, ui.palette.dim))
+        card.addView(ui.text(title, 18f, bold = true, serif = true), ui.lp(top = 2f))
+        if (summary.isNotBlank()) card.addView(ui.text(summary, 14f, ui.palette.dim), ui.lp(top = 2f))
+        for (k in 2 until items.length()) {
             card.addView(ui.text("・" + items.optString(k), 14.5f), ui.lp(top = 4f))
         }
         row.addView(card, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

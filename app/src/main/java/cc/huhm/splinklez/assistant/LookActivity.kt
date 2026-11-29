@@ -19,6 +19,7 @@ import androidx.lifecycle.lifecycleScope
 import cc.huhm.splinklez.announce.Ui
 import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.extras.header
+import cc.huhm.splinklez.announce.RecordFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -43,6 +44,8 @@ class LookActivity : ComponentActivity() {
     private lateinit var asks: LinearLayout
     private val files = mutableListOf<AgentImage.Uploaded>()
     private var cameraUri: Uri? = null
+    private var lastQuestion = ""
+    private var failBar: android.view.View? = null
 
     private val pick = registerForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) add(uri) }
     private val take = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) cameraUri?.let { add(it) } }
@@ -146,19 +149,22 @@ class LookActivity : ComponentActivity() {
         val q = question.text.toString().trim()
         if (files.isEmpty()) { status.text = "請先選一張圖片"; return }
         if (runCatching { Graph.session.session.value }.getOrNull() == null) { status.text = "請先登入"; return }
+        lastQuestion = q.ifBlank { "幫我看看這張圖" }
+        failBar?.let { asks.removeView(it) }
+        failBar = null
         answer.text = ""
         asks.removeAllViews()
         status.text = "代理人正在看圖…"
         lifecycleScope.launch {
             val buf = StringBuilder()
             VoiceChat.stream(q.ifBlank { "幫我看看這張圖" }, null, AgentImage.filesArray(files), null, false)
-                .catch { e -> status.text = e.message ?: "對話中斷了，再試一次" }
+                .catch { e -> showFail(e.message ?: "對話中斷了") }
                 .collect { ev ->
                     when (ev.optString("type")) {
                         "delta" -> { buf.append(ev.optString("text")); answer.text = buf.toString() }
                         "tool" -> if (ev.optString("status") == "start") status.text = "正在${ev.optString("label").ifBlank { ev.optString("name") }}…"
                         "tool_confirm" -> addAsk(ev)
-                        "error" -> status.text = ev.optString("message").ifBlank { "對話中斷了" }
+                        "error" -> showFail(ev.optString("message").ifBlank { "對話中斷了" })
                         "done" -> { status.text = if (buf.isBlank()) "沒有收到回答，再試一次" else "完成"; Reminders.sync(this@LookActivity) }
                     }
                 }
@@ -182,6 +188,18 @@ class LookActivity : ComponentActivity() {
         actions.addView(run); actions.addView(cancel)
         row.addView(actions, ui.lp())
         asks.addView(row, ui.lp(top = 6f))
+    }
+
+    private fun showFail(raw: String) {
+        status.text = ""
+        failBar?.let { asks.removeView(it) }
+        val bar = RecordFormat.viewFailBar(ui, raw, onRetry = { send() }, onIgnore = {
+            failBar?.let { asks.removeView(it) }
+            failBar = null
+            status.text = "已略過這一步"
+        })
+        failBar = bar
+        asks.addView(bar, ui.lp(top = 6f))
     }
 
     private fun decide(id: String, run: Boolean, row: LinearLayout) {

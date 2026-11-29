@@ -25,7 +25,9 @@ class AnnouncementActivity : ComponentActivity() {
 
     private lateinit var ui: Ui
     private lateinit var col: LinearLayout
+    private lateinit var scroll: ScrollView
     private var id: String? = null
+    private var listPage = 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +39,7 @@ class AnnouncementActivity : ComponentActivity() {
             val p = ui.px(22f)
             setPadding(p, ui.px(20f), p, ui.px(28f))
         }
-        val scroll = ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             setBackgroundColor(ui.bg)
             isFillViewport = true
             addView(col)
@@ -103,19 +105,17 @@ class AnnouncementActivity : ComponentActivity() {
             col.addView(ui.text("目前還沒有公告。", 15f, ui.palette.dim), ui.lp(top = 20f))
             return
         }
-        list.items.forEachIndexed { i, a ->
+        val pageSize = 10
+        val shown = list.items.take(listPage * pageSize)
+        shown.forEachIndexed { i, a ->
+            val texts = RecordFormat.row(ui, a.date, a.title, a.body) {
+                startActivity(Intent(this@AnnouncementActivity, AnnouncementActivity::class.java).putExtra(EXTRA_ID, a.id))
+            }
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(0, ui.px(14f), 0, ui.px(14f))
-                isClickable = true
-                setOnClickListener { startActivity(Intent(this@AnnouncementActivity, AnnouncementActivity::class.java).putExtra(EXTRA_ID, a.id)) }
                 alpha = 0f
                 translationY = ui.dp(10f)
             }
-            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            texts.addView(ui.text(a.date, 12f, ui.palette.dim))
-            texts.addView(ui.text(a.title, 18f, bold = true, serif = true), ui.lp(top = 2f))
-            texts.addView(ui.text(a.body, 14f, ui.palette.dim).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, ui.lp(top = 2f))
             a.images.firstOrNull()?.let { url ->
                 val iv = ui.image()
                 row.addView(iv, LinearLayout.LayoutParams(ui.px(84f), ui.px(64f)).apply { marginEnd = ui.px(14f); topMargin = ui.px(4f) })
@@ -124,7 +124,13 @@ class AnnouncementActivity : ComponentActivity() {
             row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             col.addView(row)
             col.addView(View(this).apply { setBackgroundColor(ui.hair) }, ui.lp(h = ui.px(1f)))
-            row.animate().alpha(1f).translationY(0f).setStartDelay(40L * i).setDuration(320).start()
+            row.animate().alpha(1f).translationY(0f).setStartDelay(40L * i.coerceAtMost(8)).setDuration(320).start()
+        }
+        RecordFormat.pager(ui, scroll, hasMore = shown.size < list.items.size, showTop = shown.size > pageSize, onMore = {
+            listPage += 1
+            showList(list)
+        }, onTop = { }).let { bar ->
+            if (bar != null) col.addView(bar, ui.lp(top = 8f))
         }
     }
 
