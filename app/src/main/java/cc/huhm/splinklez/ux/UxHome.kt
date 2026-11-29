@@ -33,6 +33,9 @@ import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.ui.Ink
 import cc.huhm.splinklez.ui.SpzKicker
 import cc.huhm.splinklez.ui.Type
+import cc.huhm.splinklez.polish.ClosedNote
+import cc.huhm.splinklez.polish.PolishText
+import cc.huhm.splinklez.polish.SourceLine
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -59,13 +62,14 @@ fun TodayLifeBlock(city: String, data: Map<String, JSONObject?>, cards: Map<Stri
                     else -> Ink.Hair
                 }
                 Column(
-                    Modifier.fillMaxWidth(0.47f).clip(shape).border(1.dp, border, shape).background(Color.White, shape).padding(10.dp)
+                    Modifier.fillMaxWidth(0.47f).clip(shape).border(1.dp, border, shape).background(Ink.Paper2, shape).padding(10.dp)
                 ) {
                     Text(c.label, style = Type.small)
                     Text(c.value, style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
                 }
             }
         }
+        SourceLine("中央氣象署、交通部、相關主管機關公開資料")
     }
 }
 
@@ -149,7 +153,8 @@ fun WatchlistCard() {
     val shape = RoundedCornerShape(8.dp)
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            SpzKicker("關注個股", "收盤　漲紅跌綠")
+            SpzKicker("關注個股", "漲紅跌綠")
+            ClosedNote()
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,7 +163,7 @@ fun WatchlistCard() {
                 Text(
                     l,
                     style = Type.small.copy(color = if (on) Color.White else Ink.Ink2, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                    modifier = Modifier.clip(shape).background(if (on) Ink.Ink else Color.White).border(1.dp, Ink.Hair, shape).clickable { sort = k }.padding(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.clip(shape).background(if (on) Ink.Ink else Ink.Paper2).border(1.dp, Ink.Hair, shape).clickable { sort = k }.padding(horizontal = 10.dp, vertical = 8.dp),
                 )
             }
         }
@@ -173,11 +178,11 @@ fun WatchlistCard() {
                 val arrow = if (chg > 0) "▲" else if (chg < 0) "▼" else "—"
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${s.optString("code")}  ${s.optString("name")}", style = Type.body, modifier = Modifier.weight(1f))
-                    Text("%.2f".format(s.optDouble("close")), style = Type.body, modifier = Modifier.padding(end = 8.dp))
-                    Text("$arrow ${"%.2f".format(kotlin.math.abs(s.optDouble("pct")))}%", style = Type.body.copy(color = tone))
+                    Text(PolishText.fmtNum(s.optDouble("close")), style = Type.body.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(end = 8.dp))
+                    Text("$arrow ${PolishText.fmtNum(kotlin.math.abs(s.optDouble("pct")))}%", style = Type.body.copy(color = tone, fontFeatureSettings = "tnum"))
                 }
             }
         }
-        Text("來源：臺灣證券交易所公開資料。非即時報價。", style = Type.small, modifier = Modifier.padding(top = 4.dp))
+        SourceLine("臺灣證券交易所公開資料。非即時報價。")
     }
 }

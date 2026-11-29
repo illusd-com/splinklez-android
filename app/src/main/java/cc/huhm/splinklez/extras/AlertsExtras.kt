@@ -38,6 +38,9 @@ import cc.huhm.splinklez.ui.SpzHead
 import cc.huhm.splinklez.ui.Type
 import cc.huhm.splinklez.life.LifeHubActivity
 import cc.huhm.splinklez.life.LifePaneActivity
+import cc.huhm.splinklez.polish.ListMore
+import cc.huhm.splinklez.polish.SourceLine
+import cc.huhm.splinklez.polish.rememberPaged
 
 /**
  * Called from the recovered 防災 (AlertsScreen) LazyColumn, right after its typhoon blocks
@@ -122,7 +125,9 @@ private fun QuakeReports() {
             rows.isNullOrEmpty() -> Text("最近沒有有感地震。", style = Type.serifBody)
             else -> {
                 val ctx = LocalContext.current
-                rows.orEmpty().take(6).forEach { q ->
+                val paged = rememberPaged(6)
+                val page = paged.of(rows.orEmpty())
+                page.shown.forEach { q ->
                     val title = buildString {
                         append(short(q.time))
                         if (q.magnitude != null) append("　規模 ${q.magnitude}")
@@ -144,6 +149,8 @@ private fun QuakeReports() {
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
                 }
+                ListMore(hasMore = page.hasMore, showTop = page.page > 1, onMore = paged.loadMore, onTop = { paged.reset() })
+                SourceLine("中央氣象署")
             }
         }
     }

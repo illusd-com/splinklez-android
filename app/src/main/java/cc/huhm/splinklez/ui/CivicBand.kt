@@ -526,7 +526,7 @@ private fun Modifier.staggerRow(i: Int): Modifier {
 @Composable
 private fun Source(text: String) {
     if (text.isBlank()) return
-    Text("來源：$text", style = Type.small.copy(fontSize = 11.sp), modifier = Modifier.padding(top = 6.dp))
+    Text("資料來源：$text", style = Type.small.copy(fontSize = 11.sp, color = Ink.Ink2), modifier = Modifier.padding(top = 6.dp).fillMaxWidth())
 }
 
 @Composable
