@@ -118,7 +118,7 @@ fun SpzMessageFail(bubble: Bubble) {
 fun SpzVmFail(run: VmRun) {
     var ignore by remember(run.step, run.name) { mutableStateOf(false) }
     if (ignore || !run.done || run.ok) return
-    val raw = run.error.ifBlank { run.stderr }.ifBlank { "VM 執行失敗" }
+    val raw = run.error.orEmpty().ifBlank { run.stderr.orEmpty() }.ifBlank { "VM 執行失敗" }
     ToolFailRow(raw, onRetry = {
         val vm = AgentRetry.chat
         val last = vm?.bubbles?.value?.lastOrNull { it.role == "user" }?.text
