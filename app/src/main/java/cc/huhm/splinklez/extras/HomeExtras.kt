@@ -62,7 +62,7 @@ object HomeExtras {
     private var cache: Pair<Long, List<TyphoonBrief>>? = null
 
     private fun fresh(t: TyphoonBrief): Boolean =
-        runCatching { System.currentTimeMillis() - OffsetDateTime.parse(t.time).toInstant().toEpochMilli() < STALE_MS }.getOrDefault(true)
+        runCatching { System.currentTimeMillis() - OffsetDateTime.parse(t.time).toInstant().toEpochMilli() < STALE_MS }.getOrDefault(false)
 
     @Composable
     fun TyphoonHome() {

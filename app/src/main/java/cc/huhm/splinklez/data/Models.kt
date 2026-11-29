@@ -335,6 +335,7 @@ data class AlertPrefs(
     val japanMode: Boolean = false,
     val sensorOptIn: Boolean = false,
     val closureAlert: Boolean = false,
+    val rainAdvance: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("county", county)
@@ -348,6 +349,7 @@ data class AlertPrefs(
         .put("japanMode", japanMode)
         .put("sensorOptIn", sensorOptIn)
         .put("closureAlert", closureAlert)
+        .put("rainAdvance", rainAdvance)
 
     companion object {
         fun fromJson(j: JSONObject): AlertPrefs = AlertPrefs(
@@ -362,6 +364,7 @@ data class AlertPrefs(
             japanMode = j.optBoolean("japanMode", false),
             sensorOptIn = j.optBoolean("sensorOptIn", false),
             closureAlert = j.optBoolean("closureAlert", false),
+            rainAdvance = j.optBoolean("rainAdvance", false),
         )
     }
 }

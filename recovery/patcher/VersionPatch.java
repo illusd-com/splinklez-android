@@ -39,6 +39,23 @@ public class VersionPatch {
     static final int HOOK_KEY = -299545250;
     static final String SCOPE = "Landroidx/compose/foundation/lazy/LazyListScope;";
 
+
+    static final String TREND_CLASS = "cc/huhm/splinklez/ui/WeatherDetailScreenKt";
+    static final String TREND_DESC = "(Lcc/huhm/splinklez/ui/Detail;Landroidx/compose/runtime/Composer;I)V";
+
+    /** Replace the recovered Trend body with SpzWeatherKt.SpzTrend (spaced labels, no overlap). */
+    static int hookTrend(MethodNode m) {
+        if (!"Trend".equals(m.name) || !TREND_DESC.equals(m.desc)) return 0;
+        InsnList add = new InsnList();
+        add.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        add.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        add.add(new VarInsnNode(Opcodes.ILOAD, 2));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/ui/SpzWeatherKt", "SpzTrend", TREND_DESC, false));
+        add.add(new InsnNode(Opcodes.RETURN));
+        m.instructions.insert(add);
+        return 1;
+    }
+
     static int hookAlerts(MethodNode m) {
         Type[] args = Type.getArgumentTypes(m.desc);
         int slot = (m.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1, scope = -1;
@@ -76,6 +93,10 @@ public class VersionPatch {
                             int h = hookAlerts(m);
                             hooks += h; changed |= h > 0;
                         }
+                        if (cn.name.equals(TREND_CLASS)) {
+                            int h = hookTrend(m);
+                            hooks += h; changed |= h > 0;
+                        }
                         boolean codeHere = m.name.equals(CODE_METHODS.get(cn.name));
                         for (AbstractInsnNode n : m.instructions.toArray()) {
                             if (n instanceof LdcInsnNode l && l.cst instanceof String s && s.contains(OLD_NAME)) {
@@ -101,7 +122,7 @@ public class VersionPatch {
         }
         System.out.println("version patch -> " + name + " (" + code + "): " + strings + " strings, " + ints + " version-code literals");
         System.out.println("hooks: " + hooks);
-        if (hooks != 1) throw new IllegalStateException("expected 1 AlertsScreen hook, got " + hooks);
+        if (hooks != 2) throw new IllegalStateException("expected 2 hooks (AlertsScreen + Trend), got " + hooks);
         if (ints != 4) throw new IllegalStateException("expected 4 version-code literals, got " + ints);
     }
 }
