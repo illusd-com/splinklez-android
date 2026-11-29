@@ -19,6 +19,6 @@ See `RECOVERY.md` for how the source was recovered.
   (signer SHA-1 checked against `C6:8E:91:99:28:6C:C9:A6:55:41:06:C7:2E:ED:62:20:CC:59:84:BD`).
 * Release: bump `versionCode`/`versionName` in `app/build.gradle.kts`, add `release-notes/<versionName>.md`
   (first line = release title, blank line, then the notes), then either push tag `v<versionName>` or run the
-  workflow manually with `release` checked. The release gets `splinklez.apk` and is marked Latest.
+  workflow manually with `release` checked. The release asset is named `splinklez-v<versionName>.apk` (for example `splinklez-v1.3.2.apk`) and is marked Latest.
 * Signing secrets (repo → Settings → Secrets and variables → Actions): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
   `KEY_ALIAS`, `KEY_PASSWORD`. Without them CI builds an unsigned APK and releasing is refused.

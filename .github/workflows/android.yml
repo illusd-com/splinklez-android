@@ -101,19 +101,22 @@ jobs:
         run: bash ./gradlew --no-daemon assembleRelease
 
       - name: Collect APK and verify signer
+        env:
+          VERSION: ${{ steps.ver.outputs.name }}
         run: |
           mkdir -p out
+          apk="out/splinklez-v${VERSION}.apk"
           if [[ "${{ steps.sign.outputs.signed }}" == true ]]; then
-            cp app/build/outputs/apk/release/app-release.apk out/splinklez.apk
+            cp app/build/outputs/apk/release/app-release.apk "$apk"
             bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-            certs=$("$bt/apksigner" verify --print-certs out/splinklez.apk)
+            certs=$("$bt/apksigner" verify --print-certs "$apk")
             want=$(echo "$EXPECTED_SHA1" | tr -d ':' | tr 'A-F' 'a-f')
             got=$(echo "$certs" | grep -ioE 'certificate SHA-1 digest: *[0-9a-f]+' | head -1 | awk '{print $NF}' | tr 'A-F' 'a-f')
             [[ -n "$got" ]] || { echo "::error::could not parse signer SHA-1"; echo "$certs" | grep -i 'digest' || true; exit 1; }
             if [[ "$got" != "$want" ]]; then echo "::error::signer SHA-1 '$got' != expected '$want'"; echo "$certs" | grep -i 'digest' || true; exit 1; fi
             echo "Signer SHA-1 OK ($EXPECTED_SHA1)"
           else
-            cp app/build/outputs/apk/release/app-release-unsigned.apk out/splinklez-unsigned.apk
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "out/splinklez-v${VERSION}-unsigned.apk"
           fi
           sha256sum out/*.apk
           rm -f keystore.properties "$RUNNER_TEMP/release.jks"
@@ -135,10 +138,12 @@ jobs:
           title=$(head -1 "$notes")
           tail -n +3 "$notes" > "$RUNNER_TEMP/body.md"
           tag="v$VERSION"
+          apk="out/splinklez-v$VERSION.apk"
+          [[ -f "$apk" ]] || { echo "::error::missing $apk"; exit 1; }
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" out/splinklez.apk --clobber
+            gh release upload "$tag" "$apk" --clobber
             gh release edit "$tag" --title "$title" --notes-file "$RUNNER_TEMP/body.md" --latest
           else
-            gh release create "$tag" out/splinklez.apk --target "$GITHUB_SHA" --title "$title" --notes-file "$RUNNER_TEMP/body.md" --latest
+            gh release create "$tag" "$apk" --target "$GITHUB_SHA" --title "$title" --notes-file "$RUNNER_TEMP/body.md" --latest
           fi
           echo "Released $tag: https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
