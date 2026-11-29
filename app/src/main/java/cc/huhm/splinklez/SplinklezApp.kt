@@ -8,6 +8,7 @@ import cc.huhm.splinklez.announce.AnnouncementPopup
 import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.location.AutoLocate
 import cc.huhm.splinklez.location.LocateHooks
+import cc.huhm.splinklez.assistant.AgentHooks
 
 class SplinklezApp : Application() {
     override fun onCreate() {
@@ -19,5 +20,6 @@ class SplinklezApp : Application() {
         Push.watchSession(this)
         LocateHooks.install(this)
         AutoLocate.start(this)
+        AgentHooks.install(this)
     }
 }

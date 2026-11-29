@@ -44,6 +44,12 @@ import cc.huhm.splinklez.BuildConfig
 import cc.huhm.splinklez.announce.AnnouncementActivity
 import cc.huhm.splinklez.announce.UpdateLogActivity
 import cc.huhm.splinklez.announce.openLink
+import cc.huhm.splinklez.assistant.AgentCalendarActivity
+import cc.huhm.splinklez.assistant.AgentRolesActivity
+import cc.huhm.splinklez.assistant.LookActivity
+import cc.huhm.splinklez.ux.CardArrangeActivity
+import cc.huhm.splinklez.ux.NewsDeskActivity
+import cc.huhm.splinklez.ux.PrivacyActivity
 import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.data.TyphoonBrief
 import cc.huhm.splinklez.ui.AppViewModel
@@ -132,6 +138,16 @@ object HomeExtras {
                 Link("颱風潛勢") { ctx.startActivity(Intent(ctx, TyphoonActivity::class.java)) }
                 Link("防災設施") { ctx.startActivity(Intent(ctx, FacilitiesActivity::class.java)) }
                 Link("代理人工具") { ctx.startActivity(Intent(ctx, AgentConnectActivity::class.java)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Link("看圖") { ctx.startActivity(Intent(ctx, LookActivity::class.java)) }
+                Link("角色") { ctx.startActivity(Intent(ctx, AgentRolesActivity::class.java)) }
+                Link("行事曆") { ctx.startActivity(Intent(ctx, AgentCalendarActivity::class.java)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Link("新聞") { ctx.startActivity(Intent(ctx, NewsDeskActivity::class.java)) }
+                Link("調整卡片") { ctx.startActivity(Intent(ctx, CardArrangeActivity::class.java)) }
+                Link("資料與隱私") { ctx.startActivity(Intent(ctx, PrivacyActivity::class.java)) }
             }
             Text("Splinklez ${BuildConfig.VERSION_NAME}", style = Type.small, modifier = Modifier.padding(top = 8.dp))
         }
