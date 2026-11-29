@@ -42,6 +42,8 @@ public class VersionPatch {
 
     static final String TREND_CLASS = "cc/huhm/splinklez/ui/WeatherDetailScreenKt";
     static final String TREND_DESC = "(Lcc/huhm/splinklez/ui/Detail;Landroidx/compose/runtime/Composer;I)V";
+    /** SpzTrend takes Any so it can compile against the file-private recovered Detail class. */
+    static final String TREND_HOOK_DESC = "(Ljava/lang/Object;Landroidx/compose/runtime/Composer;I)V";
 
     /** Replace the recovered Trend body with SpzWeatherKt.SpzTrend (spaced labels, no overlap). */
     static int hookTrend(MethodNode m) {
@@ -50,7 +52,7 @@ public class VersionPatch {
         add.add(new VarInsnNode(Opcodes.ALOAD, 0));
         add.add(new VarInsnNode(Opcodes.ALOAD, 1));
         add.add(new VarInsnNode(Opcodes.ILOAD, 2));
-        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/ui/SpzWeatherKt", "SpzTrend", TREND_DESC, false));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/ui/SpzWeatherKt", "SpzTrend", TREND_HOOK_DESC, false));
         add.add(new InsnNode(Opcodes.RETURN));
         m.instructions.insert(add);
         return 1;

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -26,10 +27,12 @@ import java.time.format.DateTimeFormatter
  * is not clipped.
  *
  * Hooked in from recovery/patcher/VersionPatch.java (replaces Trend(Detail, Composer, I)).
+ * `Detail` / `Hour` / `Slot` are file-private in the recovered WeatherDetailScreen, so this
+ * function takes Any and reads them through the public getters (package-visible class, public methods).
  */
 @Composable
-fun SpzTrend(d: Detail) {
-    val hours = d.hourly.filter { it.temp != null }.take(25)
+fun SpzTrend(d: Any) {
+    val hours = hoursOf(d)
     if (hours.size < 2) {
         Text("目前沒有未來 24 小時的溫度資料。", style = Type.serifBody, modifier = Modifier.padding(vertical = 8.dp))
         return
@@ -37,12 +40,12 @@ fun SpzTrend(d: Detail) {
     val ink = Ink.Ink.toArgb()
     val dim = Ink.Ink3.toArgb()
     val lacquer = Ink.Lacquer
-    val slots = d.slots
-    Canvas(Modifier.fillMaxWidth().height(200.dp).padding(top = 4.dp, bottom = 2.dp)) {
-        val padX = 28f * density
+    val slots = slotsOf(d)
+    Canvas(Modifier.fillMaxWidth().height(220.dp).padding(top = 4.dp, bottom = 2.dp)) {
+        val padX = 36f * density
         val top = 28f * density
-        val bottom = 44f * density
-        val temps = hours.map { it.temp!! }
+        val bottom = 58f * density
+        val temps = hours.map { it.temp }
         val lo = (temps.minOrNull() ?: 0.0) - 1
         val hi = (temps.maxOrNull() ?: 1.0) + 1
         val spanY = (hi - lo).let { if (it == 0.0) 1.0 else it }
@@ -51,7 +54,6 @@ fun SpzTrend(d: Detail) {
         val t0 = parseTime(hours.first().t)
         val t1 = parseTime(hours.last().t)
         val span = (t1 - t0).let { if (it <= 0) 1L else it }
-        // 3-hour PoP bars under the line, in the reserved bottom band.
         val barBand = 28f * density
         for (s in slots) {
             val a = ((parseTime(s.start) - t0).toFloat() / span).coerceIn(-0.1f, 1.1f)
@@ -59,7 +61,7 @@ fun SpzTrend(d: Detail) {
             if (b <= 0f || a >= 1f) continue
             val xa = padX + a.coerceIn(0f, 1f) * (size.width - padX * 2)
             val xb = padX + b.coerceIn(0f, 1f) * (size.width - padX * 2)
-            val pop = (s.pop ?: 0).coerceIn(0, 100)
+            val pop = s.pop.coerceIn(0, 100)
             val h = (pop / 100f) * barBand
             drawRect(
                 color = if (pop >= 60) lacquer else Ink.Hair,
@@ -71,7 +73,7 @@ fun SpzTrend(d: Detail) {
         val line = Path()
         hours.forEachIndexed { i, h ->
             val x = xAt(i)
-            val y = yAt(h.temp!!)
+            val y = yAt(h.temp)
             if (i == 0) line.moveTo(x, y) else line.lineTo(x, y)
         }
         val area = Path().apply {
@@ -103,14 +105,39 @@ fun SpzTrend(d: Detail) {
         hours.forEachIndexed { i, h ->
             val last = i == hours.lastIndex
             if (i % step != 0 && !last) return@forEachIndexed
-            // Don't draw the last tick if it would sit on top of the previous one.
             if (last && i % step != 0 && xAt(i) - xAt(i - (i % step)) < 36f * density) return@forEachIndexed
             val x = xAt(i)
-            val y = yAt(h.temp!!)
+            val y = yAt(h.temp)
             drawCircle(color = Ink.Ink, radius = 2.6f * density, center = Offset(x, y))
-            nc.drawText("${h.temp!!.toInt()}°", x, y - 10f * density, tempPaint)
+            nc.drawText("${h.temp.toInt()}°", x, y - 10f * density, tempPaint)
             nc.drawText(hourLabel(h.t), x, size.height - 6f * density, hourPaint)
         }
+    }
+}
+
+private data class HourPt(val t: String, val temp: Double)
+private data class SlotPt(val start: String, val end: String, val pop: Int)
+
+private fun call(obj: Any, name: String): Any? =
+    runCatching { obj.javaClass.getMethod(name).invoke(obj) }.getOrNull()
+
+private fun hoursOf(d: Any): List<HourPt> =
+    ((call(d, "getHourly") as? List<*>) ?: emptyList()).mapNotNull { h ->
+        h ?: return@mapNotNull null
+        val temp = call(h, "getTemp") as? Double ?: return@mapNotNull null
+        val t = call(h, "getT") as? String ?: return@mapNotNull null
+        HourPt(t, temp)
+    }.take(25)
+
+private fun slotsOf(d: Any): List<SlotPt> {
+    val raw = (call(d, "getSlots") as? List<*>) ?: emptyList()
+    return raw.mapIndexedNotNull { i, s ->
+        s ?: return@mapIndexedNotNull null
+        val start = call(s, "getStart") as? String ?: return@mapIndexedNotNull null
+        val pop = (call(s, "getPop") as? Int) ?: 0
+        val next = raw.getOrNull(i + 1)?.let { call(it, "getStart") as? String }
+        val end = next ?: Instant.ofEpochMilli(parseTime(start) + 3 * 3_600_000L).toString()
+        SlotPt(start, end, pop)
     }
 }
 
@@ -123,4 +150,4 @@ private fun parseTime(s: String): Long =
     }
 
 private fun hourLabel(s: String): String =
-    runCatching { HH.format(java.time.Instant.ofEpochMilli(parseTime(s))) }.getOrDefault("")
+    runCatching { HH.format(Instant.ofEpochMilli(parseTime(s))) }.getOrDefault("")
