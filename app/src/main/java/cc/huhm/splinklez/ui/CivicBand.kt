@@ -57,6 +57,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.huhm.splinklez.data.HOME_CARDS
 import cc.huhm.splinklez.extras.HomeExtras
+import cc.huhm.splinklez.ux.OnboardCard
+import cc.huhm.splinklez.ux.TodayLifeBlock
+import cc.huhm.splinklez.ux.UxApi
+import cc.huhm.splinklez.ux.UxLife
+import cc.huhm.splinklez.ux.WatchlistCard
 import cc.huhm.splinklez.location.LocateLine
 import kotlinx.coroutines.delay
 import org.json.JSONArray
@@ -88,12 +93,22 @@ fun CivicBand(
     data: Map<String, JSONObject?>,
     onQuery: (kind: String, q: String, mode: String?) -> Unit,
 ) {
-    val visible = CIVIC_HOME_IDS.filter { cards[it] != false }
+    var order by remember { mutableStateOf(UxLife.CIVIC_IDS) }
+    LaunchedEffect(Unit) {
+        runCatching { UxApi.get("/api/me/ux") }.onSuccess { j ->
+            val a = j.optJSONObject("prefs")?.optJSONArray("cardOrder") ?: return@onSuccess
+            order = UxLife.parseOrder(List(a.length()) { a.optString(it) })
+        }
+    }
+    val visible = order.filter { it in CIVIC_HOME_IDS && cards[it] != false }
     Column(Modifier.fillMaxWidth()) {
         LocateLine()
         HomeExtras.TyphoonHome()
+        OnboardCard()
+        TodayLifeBlock(city, data, cards)
+        WatchlistCard()
         if (visible.isNotEmpty()) {
-            SpzKicker("生活資訊", "$city\u3000可在設定裡開關各張卡片")
+            SpzKicker("生活資訊", "$city\u3000可在設定裡開關或調整順序")
             Spacer(Modifier.height(10.dp))
             visible.forEachIndexed { i, id ->
                 Rise(index = i) { CivicCard(id, city, data[id], onQuery) }
