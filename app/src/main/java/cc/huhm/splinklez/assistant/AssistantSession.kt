@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.log10
+import cc.huhm.splinklez.polish.Motion
 
 /**
  * What shows when Splinklez is the default assistant and the user long-presses power/home:
@@ -70,7 +71,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private lateinit var cont: TextView
     private lateinit var debug: TextView
 
-    private enum class Pending { NONE, LOGIN, MIC }
+    private enum class Pending { NONE, LOGIN, MIC, RETRY }
     private var pending = Pending.NONE
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, context.resources.displayMetrics)
@@ -273,14 +274,19 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         action.text = when (p) {
             Pending.LOGIN -> "開啟 App 登入"
             Pending.MIC -> "允許使用麥克風"
+            Pending.RETRY -> "點一下重試"
             Pending.NONE -> ""
         }
         action.visibility = if (p == Pending.NONE) View.GONE else View.VISIBLE
+        action.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (p == Pending.RETRY) 16f else 14f)
+        action.minHeight = Motion.minTouchPx(context)
+        action.contentDescription = action.text
         cont.visibility = if (p == Pending.LOGIN) View.GONE else View.VISIBLE
     }
 
     private fun onAction() {
         when (pending) {
+            Pending.RETRY -> onOrbTap()
             Pending.LOGIN -> openApp()
             Pending.MIC -> {
                 val i = Intent(context, MicPermissionActivity::class.java)
@@ -391,19 +397,27 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             // Only the voice failed: keep the answer on screen and say why under it.
             val sb = SpannableStringBuilder(caption(r.answer, Int.MAX_VALUE))
             val at = sb.length
-            sb.append("\n\n語音沒出來：$msg。點語音球再念一次")
+            sb.append("\n\n語音沒出來：$msg。點「點一下重試」再念一次")
             sb.setSpan(ForegroundColorSpan(palette.accent), at, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             reply.text = sb
+            setAction(Pending.RETRY)
+            if (::orb.isInitialized) orb.contentDescription = "語音球，語音沒出來，點一下重試"
             return
         }
-        val hint = if (r is Retry.Ask) "點語音球重送" else "點語音球再試一次"
+        val hint = if (r is Retry.Ask) "點下面的「點一下重試」，或點語音球重送。" else "點下面的「點一下重試」，或點語音球再試一次。"
         reply.text = listOfNotNull(prefix, "$msg。$hint").joinToString("\n")
+        setAction(Pending.RETRY)
+        if (::orb.isInitialized) {
+            orb.contentDescription = "語音球，剛才沒成功，點一下重試"
+            Motion.haptic(orb)
+        }
     }
 
     private fun start() {
         job?.cancel()
         player.release()
         retry = Retry.None
+        if (::orb.isInitialized) orb.contentDescription = "語音球，點一下開始或結束說話"
         if (!signedIn()) {
             orb.mode = OrbView.Mode.IDLE
             heard.text = ""
