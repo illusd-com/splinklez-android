@@ -65,7 +65,7 @@ object AutoLocate {
         data object Off : State
         data object NeedPermission : State
         data class Locating(val prev: Fix?) : State
-        data class Ok(val fix: Fix) : State
+        data class Ok(val fix: Fix, val previousCity: String? = null) : State
         data class Failed(val reason: String, val prev: Fix?) : State
     }
 
