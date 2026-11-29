@@ -1,0 +1,270 @@
+package cc.huhm.splinklez.ux
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import cc.huhm.splinklez.BuildConfig
+import cc.huhm.splinklez.announce.openLink
+import cc.huhm.splinklez.data.Graph
+import cc.huhm.splinklez.data.HOME_CARDS
+import cc.huhm.splinklez.extras.Net
+import cc.huhm.splinklez.ui.Ink
+import cc.huhm.splinklez.ui.SpzKicker
+import cc.huhm.splinklez.ui.Type
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+private val Paper = Color(0xFFEFE7D8)
+
+@Composable
+private fun Screen(title: String, kicker: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Paper).statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
+        Text("← 返回", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable(onClick = onBack).padding(bottom = 8.dp))
+        SpzKicker(kicker, title)
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { content() }
+    }
+}
+
+class PrivacyActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val scope = rememberCoroutineScope()
+            var convs by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+            var msg by remember { mutableStateOf<String?>(null) }
+            var confirm by remember { mutableStateOf("") }
+            var word by remember { mutableStateOf("") }
+            LaunchedEffect(Unit) {
+                runCatching { UxApi.get("/api/conversations") }.onSuccess { j ->
+                    val a = j.optJSONArray("conversations") ?: JSONArray()
+                    convs = List(a.length()) { a.getJSONObject(it) }
+                }.onFailure { msg = Net.why(it) }
+            }
+            Screen("資料與隱私", "刪除對話與帳號", onBack = { finish() }) {
+                Text("刪除單一對話、所有對話，或整個帳號。刪除帳號前要輸入「刪除」。", style = Type.body)
+                Spacer(Modifier.height(12.dp))
+                if (convs.isEmpty()) Text("目前沒有已保存的對話。", style = Type.small)
+                convs.forEach { c ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(c.optString("title").ifBlank { "未命名的對話" }, style = Type.body, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                        Text("刪除", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable {
+                            scope.launch {
+                                runCatching { UxApi.send("DELETE", "/api/conversations/${c.optString("id")}") }
+                                    .onSuccess { convs = convs.filter { it.optString("id") != c.optString("id") }; msg = "已刪除這段對話" }
+                                    .onFailure { msg = Net.why(it) }
+                            }
+                        })
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("刪除所有對話", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
+                Text("助理記住的事項不會動。", style = Type.small)
+                if (confirm != "all") {
+                    Text("刪除全部對話", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.padding(top = 6.dp).clickable { confirm = "all" })
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+                        Text("確定", style = Type.small.copy(color = Ink.Lacquer, fontWeight = FontWeight.SemiBold), modifier = Modifier.clickable {
+                            scope.launch {
+                                runCatching { UxApi.send("DELETE", "/api/conversations") }
+                                    .onSuccess { convs = emptyList(); confirm = ""; msg = "所有對話都已刪除" }
+                                    .onFailure { msg = Net.why(it) }
+                            }
+                        })
+                        Text("取消", style = Type.small, modifier = Modifier.clickable { confirm = "" })
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("刪除帳號", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
+                Text("會永久刪除帳號、對話、記憶、推播裝置、感測器、連接工具，以及這個帳號在本服務的所有資料，然後登出。同一組 Google 帳號之後可以重新註冊。", style = Type.small)
+                Spacer(Modifier.height(8.dp))
+                Text("請輸入「刪除」以確認", style = Type.small)
+                BasicTextField(
+                    value = word,
+                    onValueChange = { word = it },
+                    textStyle = Type.body,
+                    cursorBrush = SolidColor(Ink.Lacquer),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).border(1.dp, Ink.Hair, RoundedCornerShape(6.dp)).padding(8.dp),
+                )
+                if (word == "刪除") {
+                    Text("確定刪除帳號", style = Type.small.copy(color = Ink.Up, fontWeight = FontWeight.SemiBold), modifier = Modifier.clickable {
+                        scope.launch {
+                            runCatching { UxApi.send("POST", "/api/me/delete", JSONObject().put("confirm", "刪除")) }
+                                .onSuccess {
+                                    Graph.session.clear()
+                                    finish()
+                                }
+                                .onFailure { msg = Net.why(it) }
+                        }
+                    })
+                }
+                msg?.let { Text(it, style = Type.small, modifier = Modifier.padding(top = 10.dp)) }
+            }
+        }
+    }
+}
+
+class CardArrangeActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val scope = rememberCoroutineScope()
+            var order by remember { mutableStateOf(UxLife.HOME_IDS) }
+            var hidden by remember { mutableStateOf(setOf<String>()) }
+            var msg by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                runCatching { UxApi.get("/api/me/ux") }.onSuccess { j ->
+                    val a = j.optJSONObject("prefs")?.optJSONArray("cardOrder")
+                    if (a != null) order = UxLife.parseOrder(List(a.length()) { a.optString(it) })
+                }
+                runCatching { UxApi.get("/api/settings") }.onSuccess { j ->
+                    val c = j.optJSONObject("settings")?.optJSONObject("cards")
+                    if (c != null) hidden = UxLife.HOME_IDS.filter { c.has(it) && !c.optBoolean(it) }.toSet()
+                }
+            }
+            fun persistOrder(next: List<String>) {
+                order = next
+                scope.launch { runCatching { UxApi.send("PATCH", "/api/me/ux", JSONObject().put("cardOrder", JSONArray(next))) }.onFailure { msg = Net.why(it) } }
+            }
+            fun persistCards(id: String, on: Boolean) {
+                hidden = if (on) hidden - id else hidden + id
+                val o = JSONObject()
+                UxLife.HOME_IDS.forEach { k -> o.put(k, k !in hidden) }
+                scope.launch { runCatching { UxApi.send("PATCH", "/api/settings", JSONObject().put("cards", o)) }.onFailure { msg = Net.why(it) } }
+            }
+            Screen("調整卡片", "顯示、隱藏與順序", onBack = { finish() }) {
+                Text("可顯示或隱藏，也可以用上下按鈕調整順序。網站和 App 共用同一組設定。", style = Type.body)
+                Spacer(Modifier.height(10.dp))
+                order.forEachIndexed { i, id ->
+                    val label = HOME_CARDS.firstOrNull { it.id == id }?.label ?: id
+                    val on = id !in hidden
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).border(1.dp, Ink.Hair, RoundedCornerShape(8.dp)).padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${if (on) "" else "（已隱藏）"}$label", style = Type.body, modifier = Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (i > 0) Text("上移", style = Type.small, modifier = Modifier.clickable { persistOrder(order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) })
+                            if (i < order.lastIndex) Text("下移", style = Type.small, modifier = Modifier.clickable { persistOrder(order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) })
+                            Text(if (on) "隱藏" else "顯示", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable { persistCards(id, !on) })
+                        }
+                    }
+                }
+                msg?.let { Text(it, style = Type.small, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        }
+    }
+}
+
+class NewsDeskActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val scope = rememberCoroutineScope()
+            var cat by remember { mutableStateOf("news") }
+            var q by remember { mutableStateOf("") }
+            var draft by remember { mutableStateOf("") }
+            var items by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+            var err by remember { mutableStateOf<String?>(null) }
+            var saved by remember { mutableStateOf(setOf<String>()) }
+            var tab by remember { mutableStateOf("feed") }
+            suspend fun loadFeed() {
+                val sp = buildString {
+                    append("/api/news?category=").append(cat).append("&limit=20")
+                    if (q.isNotBlank()) append("&q=").append(Net.enc(q))
+                }
+                runCatching { UxApi.get(sp) }.onSuccess { j ->
+                    val a = j.optJSONArray("items") ?: JSONArray()
+                    items = List(a.length()) { a.getJSONObject(it) }
+                    err = if (j.optBoolean("unavailable")) "新聞尚未接上" else null
+                }.onFailure { err = Net.why(it) }
+            }
+            suspend fun loadSaved() {
+                runCatching { UxApi.get("/api/news/bookmarks") }.onSuccess { j ->
+                    val a = j.optJSONArray("items") ?: JSONArray()
+                    items = List(a.length()) { a.getJSONObject(it) }
+                    saved = items.map { it.optString("id") }.toSet()
+                    err = null
+                }.onFailure { err = Net.why(it) }
+            }
+            LaunchedEffect(cat, q, tab) { if (tab == "feed") loadFeed() else loadSaved() }
+            LaunchedEffect(Unit) { runCatching { UxApi.get("/api/news/bookmarks") }.onSuccess { j ->
+                val a = j.optJSONArray("items") ?: JSONArray()
+                saved = List(a.length()) { a.getJSONObject(it).optString("id") }.toSet()
+            } }
+            Screen("新聞", "搜尋、分類與收藏", onBack = { finish() }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("最新", style = Type.small.copy(fontWeight = if (tab == "feed") FontWeight.SemiBold else FontWeight.Normal, color = Ink.Lacquer), modifier = Modifier.clickable { tab = "feed" })
+                    Text("收藏", style = Type.small.copy(fontWeight = if (tab == "saved") FontWeight.SemiBold else FontWeight.Normal, color = Ink.Lacquer), modifier = Modifier.clickable { tab = "saved" })
+                }
+                if (tab == "feed") {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        BasicTextField(
+                            value = draft, onValueChange = { draft = it }, textStyle = Type.body, cursorBrush = SolidColor(Ink.Lacquer),
+                            modifier = Modifier.weight(1f).border(1.dp, Ink.Hair, RoundedCornerShape(6.dp)).padding(8.dp),
+                        )
+                        Text("搜尋", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable { q = draft.trim() })
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("all" to "全部", "news" to "新聞", "tech" to "科技", "history" to "歷史", "other" to "其他").forEach { (id, label) ->
+                            Text(label, style = Type.small.copy(fontWeight = if (cat == id) FontWeight.SemiBold else FontWeight.Normal), modifier = Modifier.clickable { cat = id })
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                if (err != null) Text(err!!, style = Type.small)
+                else if (items.isEmpty()) Text(if (tab == "saved") "還沒有收藏的新聞。" else if (q.isNotBlank()) "找不到相符的新聞。" else "目前沒有新聞。", style = Type.small)
+                items.forEach { n ->
+                    val id = n.optString("id")
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable { openLink(this@NewsDeskActivity, BuildConfig.API_BASE + "/news/" + id) }) {
+                        Text(n.optString("title"), style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
+                        if (n.optString("summary").isNotBlank()) Text(n.optString("summary"), style = Type.small, maxLines = 3)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                            val on = id in saved
+                            Text(if (on) "已收藏" else "收藏", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable {
+                                scope.launch {
+                                    runCatching {
+                                        if (on) UxApi.send("DELETE", "/api/news/bookmarks/$id")
+                                        else UxApi.send("POST", "/api/news/bookmarks", JSONObject().put("id", id).put("title", n.optString("title")).put("summary", n.optString("summary")))
+                                    }.onSuccess { saved = if (on) saved - id else saved + id; if (tab == "saved") loadSaved() }
+                                }
+                            })
+                            if (n.optString("link").isNotBlank()) Text("原始來源", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable { openLink(this@NewsDeskActivity, n.optString("link")) })
+                        }
+                    }
+                }
+                Text("來源：Taiwan INFO。資料由 Taiwan INFO 提供，非本報採訪。", style = Type.small, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}
+
