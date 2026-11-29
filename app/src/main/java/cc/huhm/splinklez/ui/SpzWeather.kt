@@ -122,7 +122,7 @@ private fun call(obj: Any, name: String): Any? =
     runCatching { obj.javaClass.getMethod(name).invoke(obj) }.getOrNull()
 
 private fun hoursOf(d: Any): List<HourPt> =
-    ((call(d, "getHourly") as? List<*>) ?: emptyList()).mapNotNull { h ->
+    ((call(d, "getHourly") as? List<*>) ?: emptyList<Any?>()).mapNotNull { h ->
         h ?: return@mapNotNull null
         val temp = call(h, "getTemp") as? Double ?: return@mapNotNull null
         val t = call(h, "getT") as? String ?: return@mapNotNull null
@@ -130,7 +130,7 @@ private fun hoursOf(d: Any): List<HourPt> =
     }.take(25)
 
 private fun slotsOf(d: Any): List<SlotPt> {
-    val raw = (call(d, "getSlots") as? List<*>) ?: emptyList()
+    val raw = (call(d, "getSlots") as? List<*>) ?: emptyList<Any?>()
     return raw.mapIndexedNotNull { i, s ->
         s ?: return@mapIndexedNotNull null
         val start = call(s, "getStart") as? String ?: return@mapIndexedNotNull null
