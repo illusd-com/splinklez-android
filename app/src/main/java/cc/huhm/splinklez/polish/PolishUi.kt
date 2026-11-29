@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,7 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,4 +85,16 @@ fun PressScale(pressed: Boolean, content: @Composable (Modifier) -> Unit) {
 @Composable
 fun SourceLine(text: String) {
     Text("資料來源：$text", style = Type.small.copy(color = Ink.Ink2), modifier = Modifier.padding(top = 12.dp).fillMaxWidth())
+}
+
+@Composable
+fun ToolFailRow(message: String, onRetry: () -> Unit, onIgnore: () -> Unit) {
+    val view = LocalView.current
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+        Text(PolishText.plainToolError(message), style = Type.small)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("重新執行", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.heightIn(min = 48.dp).clickable { Motion.haptic(view, true); onRetry() }.padding(8.dp))
+            Text("忽略這步", style = Type.small.copy(color = Ink.Ink2), modifier = Modifier.heightIn(min = 48.dp).clickable { onIgnore() }.padding(8.dp))
+        }
+    }
 }

@@ -9,6 +9,16 @@ import java.util.Locale
 /** Pure helpers shared by 1.5.0 polish (times, numbers, pin, paging, errors). */
 object PolishText {
     const val CLOSED_NOTE = "收盤・非即時"
+
+    object Confirm {
+        const val logout = "只會從這支手機登出，對話和記憶都還在。確定登出？"
+        const val logoutAll = "網站和 App 上的登入都會失效，包括這支手機。確定登出所有裝置？"
+        const val clearMemory = "助理記住的偏好都會刪掉，而且不能復原。確定清除記憶？"
+        const val clearConversations = "所有對話都會刪掉，而且不能復原。確定清除對話？"
+        const val exportData = "會匯出一份包含對話、記憶和設定的 JSON 檔。要匯出嗎？"
+        const val deleteOneConversation = "這段對話刪掉就找不回來了。確定刪除？"
+    }
+
     private val TPE: ZoneId = ZoneId.of("Asia/Taipei")
     private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -24,6 +34,8 @@ object PolishText {
     fun lastUpdated(iso: String?): String? = hhmm(iso)?.let { "最後更新 $it" }
 
     fun lastUpdatedClock(hhmm: String): String = "最後更新 $hhmm"
+
+    fun clockNow(): String = java.time.ZonedDateTime.now(TPE).format(HM)
 
     fun fmtNum(x: Double, d: Int = 2): String {
         if (!x.isFinite()) return "–"

@@ -56,4 +56,14 @@ class PolishTextTest {
         assertTrue(PolishText.plainToolError("").contains("忽略這步"))
         assertTrue(PolishText.plainToolError("x".repeat(200)).endsWith("…"))
     }
+
+    @Test
+    fun confirmCopyIsSpecific() {
+        assertTrue(PolishText.Confirm.logout.contains("這支手機"))
+        assertTrue(PolishText.Confirm.logoutAll.contains("所有裝置"))
+        assertTrue(PolishText.Confirm.clearMemory.contains("不能復原"))
+        assertTrue(PolishText.Confirm.exportData.contains("JSON"))
+        assertEquals("收盤・非即時", PolishText.CLOSED_NOTE)
+        assertTrue(PolishText.lastUpdatedClock(PolishText.clockNow()).startsWith("最後更新 "))
+    }
 }

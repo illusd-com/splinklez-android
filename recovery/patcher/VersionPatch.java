@@ -78,6 +78,90 @@ public class VersionPatch {
         return 0;
     }
 
+
+    static final String TICKER_CLASS = "cc/huhm/splinklez/ui/MastheadKt";
+    static final String TICKER_DESC = "(Lcc/huhm/splinklez/data/Market;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V";
+    static final String TICKER_HOOK = "(Lcc/huhm/splinklez/data/Market;Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;I)V";
+
+    static int hookTicker(MethodNode m) {
+        if (!"Ticker".equals(m.name) || !TICKER_DESC.equals(m.desc)) return 0;
+        InsnList add = new InsnList();
+        add.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        add.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        add.add(new VarInsnNode(Opcodes.ILOAD, 2));
+        add.add(new VarInsnNode(Opcodes.ALOAD, 3));
+        add.add(new VarInsnNode(Opcodes.ILOAD, 4));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzTicker", TICKER_HOOK, false));
+        add.add(new InsnNode(Opcodes.RETURN));
+        m.instructions.insert(add);
+        return 1;
+    }
+
+    /** Call a composable immediately after startRestartGroup so it paints as the first child. */
+    static int insertAfterRestart(MethodNode m, InsnList add) {
+        for (AbstractInsnNode n : m.instructions.toArray()) {
+            if (n instanceof MethodInsnNode inv && "startRestartGroup".equals(inv.name)) {
+                m.instructions.insert(n, add);
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    static int hookWeatherStamp(MethodNode m) {
+        if (!"WeatherPanel".equals(m.name)) return 0;
+        InsnList add = new InsnList();
+        add.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        add.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        add.add(new VarInsnNode(Opcodes.ALOAD, 4));
+        add.add(new InsnNode(Opcodes.ICONST_0));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzWeatherStamp",
+            "(Ljava/lang/String;Lcc/huhm/splinklez/data/WeatherState;Landroidx/compose/runtime/Composer;I)V", false));
+        return insertAfterRestart(m, add);
+    }
+
+    static int hookChatBind(MethodNode m) {
+        if (!"ChatScreen".equals(m.name)) return 0;
+        // (AppViewModel, ChatViewModel, Composer, II)
+        InsnList add = new InsnList();
+        add.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        add.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        add.add(new InsnNode(Opcodes.ICONST_0));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzChatBind",
+            "(Lcc/huhm/splinklez/ui/ChatViewModel;Landroidx/compose/runtime/Composer;I)V", false));
+        return insertAfterRestart(m, add);
+    }
+
+    static int hookMessageFail(MethodNode m) {
+        if (!"MessageBlock".equals(m.name)) return 0;
+        // slot 0 = Bubble, composer is the last Composer argument
+        Type[] args = Type.getArgumentTypes(m.desc);
+        int slot = (m.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1, composer = -1;
+        for (Type t : args) {
+            if (t.getDescriptor().equals("Landroidx/compose/runtime/Composer;")) composer = slot;
+            slot += t.getSize();
+        }
+        if (composer < 0) throw new IllegalStateException("hook: no Composer in MessageBlock");
+        InsnList add = new InsnList();
+        add.add(new VarInsnNode(Opcodes.ALOAD, (m.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1));
+        add.add(new VarInsnNode(Opcodes.ALOAD, composer));
+        add.add(new InsnNode(Opcodes.ICONST_0));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzMessageFail",
+            "(Lcc/huhm/splinklez/ui/Bubble;Landroidx/compose/runtime/Composer;I)V", false));
+        return insertAfterRestart(m, add);
+    }
+
+    static int hookVmFail(MethodNode m) {
+        if (!"VmLine".equals(m.name)) return 0;
+        InsnList add = new InsnList();
+        add.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        add.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        add.add(new InsnNode(Opcodes.ICONST_0));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzVmFail",
+            "(Lcc/huhm/splinklez/ui/VmRun;Landroidx/compose/runtime/Composer;I)V", false));
+        return insertAfterRestart(m, add);
+    }
+
     public static void main(String[] a) throws Exception {
         String name = a[2]; int code = Integer.parseInt(a[3]);
         int strings = 0, ints = 0, hooks = 0;
@@ -97,6 +181,24 @@ public class VersionPatch {
                         }
                         if (cn.name.equals(TREND_CLASS)) {
                             int h = hookTrend(m);
+                            hooks += h; changed |= h > 0;
+                        }
+                        if (cn.name.equals(TICKER_CLASS)) {
+                            int h = hookTicker(m);
+                            hooks += h; changed |= h > 0;
+                        }
+                        if (cn.name.equals("cc/huhm/splinklez/ui/HomeScreenKt")) {
+                            int h = hookWeatherStamp(m);
+                            hooks += h; changed |= h > 0;
+                        }
+                        if (cn.name.equals("cc/huhm/splinklez/ui/ChatScreenKt")) {
+                            int h = hookChatBind(m);
+                            hooks += h; changed |= h > 0;
+                            h = hookMessageFail(m);
+                            hooks += h; changed |= h > 0;
+                        }
+                        if (cn.name.equals("cc/huhm/splinklez/ui/VmUiKt")) {
+                            int h = hookVmFail(m);
                             hooks += h; changed |= h > 0;
                         }
                         boolean codeHere = m.name.equals(CODE_METHODS.get(cn.name));
@@ -124,7 +226,7 @@ public class VersionPatch {
         }
         System.out.println("version patch -> " + name + " (" + code + "): " + strings + " strings, " + ints + " version-code literals");
         System.out.println("hooks: " + hooks);
-        if (hooks != 2) throw new IllegalStateException("expected 2 hooks (AlertsScreen + Trend), got " + hooks);
+        if (hooks != 7) throw new IllegalStateException("expected 7 hooks (Alerts, Trend, Ticker, Weather, ChatBind, MessageFail, VmFail), got " + hooks);
         if (ints != 4) throw new IllegalStateException("expected 4 version-code literals, got " + ints);
     }
 }
