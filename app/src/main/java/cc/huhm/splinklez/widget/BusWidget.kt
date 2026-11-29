@@ -135,11 +135,11 @@ class BusWidget : AppWidgetProvider() {
                 if (last != null) {
                     v.setTextViewText(R.id.bus_l1, last.optString("l1"))
                     v.setTextViewText(R.id.bus_l2, last.optString("l2"))
-                    v.setTextViewText(R.id.bus_time, "${last.optString("at")} 的資料・$err・點一下重試")
+                    v.setTextViewText(R.id.bus_time, "最後更新 ${last.optString("at")}・讀取失敗，點一下重試")
                 } else {
                     v.setTextViewText(R.id.bus_l1, "暫時讀不到")
                     v.setTextViewText(R.id.bus_l2, err)
-                    v.setTextViewText(R.id.bus_time, "點一下重試")
+                    v.setTextViewText(R.id.bus_time, "讀取失敗・點一下重試")
                 }
                 mgr.updateAppWidget(id, v)
                 return
@@ -154,7 +154,7 @@ class BusWidget : AppWidgetProvider() {
             val at = now()
             v.setTextViewText(R.id.bus_l1, l1)
             v.setTextViewText(R.id.bus_l2, l2)
-            v.setTextViewText(R.id.bus_time, "$at 更新・點一下更新")
+            v.setTextViewText(R.id.bus_time, "最後更新 $at・點一下更新")
             BusStore.saveLast(ctx, id, JSONObject().put("l1", l1).put("l2", l2).put("at", at).toString())
             mgr.updateAppWidget(id, v)
         }

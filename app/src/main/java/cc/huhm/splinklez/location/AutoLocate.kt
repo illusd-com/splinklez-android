@@ -243,13 +243,33 @@ object AutoLocate {
             // A manual choice of another city survives an ordinary resume; it is replaced when you move to another 縣市
             // (or when you tap to relocate).
             val changed = force || prev == null || prev.county != county
+            val previousCity = if (changed) Graph.prefs.city.takeIf { it.isNotBlank() && it != county } else null
             if (changed) {
                 withContext(Dispatchers.Main) { applyToApp(app, county) }
                 syncAlertRegion(county)
             }
-            _state.value = State.Ok(fix)
+            _state.value = State.Ok(fix, previousCity = previousCity)
         } finally {
             lock.unlock()
+        }
+    }
+
+    /** Keep the city from before this fix, just this time. Auto-locate stays on. */
+    fun keepPreviousCity(ctx: Context) {
+        val s = _state.value as? State.Ok ?: return
+        val city = s.previousCity ?: return
+        applyToApp(ctx, city)
+        scope.launch { syncAlertRegion(city) }
+        _state.value = s.copy(previousCity = null)
+    }
+
+    /** Turn auto-locate off and, if a previous city is known, go back to it. */
+    fun disablePermanently(ctx: Context) {
+        val city = (_state.value as? State.Ok)?.previousCity
+        setEnabled(ctx, false)
+        if (!city.isNullOrBlank()) {
+            applyToApp(ctx, city)
+            scope.launch { syncAlertRegion(city) }
         }
     }
 

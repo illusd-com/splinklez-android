@@ -60,14 +60,15 @@ fun LocateLine() {
             Column(Modifier.fillMaxWidth()) {
                 when (s) {
                     is AutoLocate.State.Off -> {
-                        Msg("自動定位已關閉，使用你選的城市（${Graph.prefs.city}）")
+                        Msg("自動定位已關，使用「${Graph.prefs.city}」")
                         Actions { Act("開啟自動定位") { AutoLocate.setEnabled(ctx, true) } }
                     }
                     is AutoLocate.State.NeedPermission -> {
-                        Msg("開啟自動定位，天氣和生活資訊會跟著你所在的縣市更新。只用大約位置，不會存精確座標。")
+                        Msg("允許定位後，天氣和生活資訊會跟著你的縣市更新。只用大約位置。")
                         Actions {
                             Act("允許定位") { activity?.let { LocateHooks.askLocation(it) } }
-                            Act("先不要", dim = true) { AutoLocate.setEnabled(ctx, false) }
+                            Act("這次不改", dim = true) { AutoLocate.setEnabled(ctx, false) }
+                            Act("永久關閉", dim = true) { AutoLocate.disablePermanently(ctx) }
                         }
                     }
                     is AutoLocate.State.Idle, is AutoLocate.State.Locating -> {
@@ -76,20 +77,22 @@ fun LocateLine() {
                     }
                     is AutoLocate.State.Ok -> {
                         Text(
-                            "已自動定位：${s.fix.label}・${fixTime(s.fix.at)}",
+                            "已定位：${s.fix.label}・${fixTime(s.fix.at)}",
                             style = Type.small.copy(color = Ink.Ink2),
-                            modifier = Modifier.fillMaxWidth().clickable { relocate() }.padding(vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { relocate() }.padding(vertical = 8.dp),
                         )
                         Actions {
                             Act("重新定位") { relocate() }
-                            Act("關閉", dim = true) { AutoLocate.setEnabled(ctx, false) }
+                            if (!s.previousCity.isNullOrBlank()) Act("這次不改") { AutoLocate.keepPreviousCity(ctx) }
+                            Act("永久關閉", dim = true) { AutoLocate.disablePermanently(ctx) }
                         }
                     }
                     is AutoLocate.State.Failed -> {
-                        Msg("定位失敗：${s.reason}。目前使用「${Graph.prefs.city}」")
+                        Msg("定位失敗，使用「${Graph.prefs.city}」。${s.reason}")
                         Actions {
                             Act("重試") { relocate() }
-                            Act("關閉", dim = true) { AutoLocate.setEnabled(ctx, false) }
+                            Act("這次不改", dim = true) { AutoLocate.setEnabled(ctx, false) }
+                            Act("永久關閉", dim = true) { AutoLocate.disablePermanently(ctx) }
                         }
                     }
                 }
@@ -99,7 +102,7 @@ fun LocateLine() {
         val showBg = perm.foreground && !perm.background && Build.VERSION.SDK_INT >= 29 && !bgDismissed && st !is AutoLocate.State.Off
         if (showBg) {
             Spacer(Modifier.height(4.dp))
-            Msg("想讓 App 每小時在背景自動更新位置，請把位置權限改成「一律允許」；不改的話，每次打開 App 還是會定位。")
+            Msg("每小時背景更新要選「一律允許」位置權限。不改的話，打開 App 仍會定位。")
             Actions {
                 Act("前往設定") { activity?.let { LocateHooks.askBackground(it) } }
                 Act("不用了", dim = true) { AutoLocate.dismissBackgroundHint(ctx) }
