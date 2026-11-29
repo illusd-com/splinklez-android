@@ -178,7 +178,12 @@ private fun CivicCard(id: String, city: String, raw: JSONObject?, onQuery: (Stri
     }
     // One Column: head, then body, stacked top to bottom (the Rise wrapper is a Box, so nothing here may be a sibling).
     Column(Modifier.fillMaxWidth()) {
-        SpzHead("‧", label, aside)
+        SpzHead("‧", label) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (aside.isNotBlank()) Text(aside, style = Type.kicker, maxLines = 2)
+                PressChip(if (retrying) "更新中…" else "重新整理", selected = false) { if (!retrying) retry() }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         if (searchable) {
             // The search box stays put while results come and go.

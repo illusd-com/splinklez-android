@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -43,6 +44,9 @@ import cc.huhm.splinklez.ui.Type
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import cc.huhm.splinklez.polish.ListMore
+import cc.huhm.splinklez.polish.PolishText
+import cc.huhm.splinklez.polish.rememberPaged
 
 private val Paper = Color(0xFFEFE7D8)
 
@@ -163,17 +167,18 @@ class CardArrangeActivity : ComponentActivity() {
                 scope.launch { runCatching { UxApi.send("PATCH", "/api/settings", JSONObject().put("cards", o)) }.onFailure { msg = Net.why(it) } }
             }
             Screen("調整卡片", "顯示、隱藏與順序", onBack = { finish() }) {
-                Text("可顯示或隱藏，也可以用上下按鈕調整順序。網站和 App 共用同一組設定。", style = Type.body)
+                Text("可顯示、隱藏，用上下按鈕調整順序，或把常用卡片「置頂」。網站和 App 共用同一組設定。", style = Type.body)
                 Spacer(Modifier.height(10.dp))
                 order.forEachIndexed { i, id ->
                     val label = HOME_CARDS.firstOrNull { it.id == id }?.label ?: id
                     val on = id !in hidden
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).border(1.dp, Ink.Hair, RoundedCornerShape(8.dp)).padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${if (on) "" else "（已隱藏）"}$label", style = Type.body, modifier = Modifier.weight(1f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (i > 0) Text("上移", style = Type.small, modifier = Modifier.clickable { persistOrder(order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) })
-                            if (i < order.lastIndex) Text("下移", style = Type.small, modifier = Modifier.clickable { persistOrder(order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) })
-                            Text(if (on) "隱藏" else "顯示", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable { persistCards(id, !on) })
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).border(1.dp, if (i == 0) Ink.Lacquer.copy(alpha = 0.4f) else Ink.Hair, RoundedCornerShape(8.dp)).padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("${if (on) "" else "（已隱藏）"}$label${if (i == 0) "（置頂）" else ""}", style = Type.body, modifier = Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (i == 0) "取消置頂" else "常用置頂", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable { persistOrder(if (i == 0) PolishText.unpinToDefault(order, id, UxLife.HOME_IDS) else PolishText.pinFirst(order, id)) }.padding(vertical = 8.dp))
+                            if (i > 0) Text("上移", style = Type.small, modifier = Modifier.clickable { persistOrder(order.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }.padding(vertical = 8.dp))
+                            if (i < order.lastIndex) Text("下移", style = Type.small, modifier = Modifier.clickable { persistOrder(order.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }.padding(vertical = 8.dp))
+                            Text(if (on) "隱藏" else "顯示", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable { persistCards(id, !on) }.padding(vertical = 8.dp))
                         }
                     }
                 }
@@ -219,6 +224,7 @@ class NewsDeskActivity : ComponentActivity() {
                 val a = j.optJSONArray("items") ?: JSONArray()
                 saved = List(a.length()) { a.getJSONObject(it).optString("id") }.toSet()
             } }
+            val paged = rememberPaged(10)
             Screen("新聞", "搜尋、分類與收藏", onBack = { finish() }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("最新", style = Type.small.copy(fontWeight = if (tab == "feed") FontWeight.SemiBold else FontWeight.Normal, color = Ink.Lacquer), modifier = Modifier.clickable { tab = "feed" })
@@ -243,7 +249,8 @@ class NewsDeskActivity : ComponentActivity() {
                 Spacer(Modifier.height(12.dp))
                 if (err != null) Text(err!!, style = Type.small)
                 else if (items.isEmpty()) Text(if (tab == "saved") "還沒有收藏的新聞。" else if (q.isNotBlank()) "找不到相符的新聞。" else "目前沒有新聞。", style = Type.small)
-                items.forEach { n ->
+                val page = paged.of(items)
+                page.shown.forEach { n ->
                     val id = n.optString("id")
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable { openLink(this@NewsDeskActivity, BuildConfig.API_BASE + "/news/" + id) }) {
                         Text(n.optString("title"), style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
@@ -262,6 +269,7 @@ class NewsDeskActivity : ComponentActivity() {
                         }
                     }
                 }
+                ListMore(hasMore = page.hasMore, showTop = page.shown.size > 10, onMore = paged.loadMore, onTop = { /* list is in the same scroll; load-more is enough */ })
                 Text("來源：Taiwan INFO。資料由 Taiwan INFO 提供，非本報採訪。", style = Type.small, modifier = Modifier.padding(top = 8.dp))
             }
         }
