@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- 自動定位只用大約位置（縣市／區）：座標先四捨五入到約 1 公里才送出，伺服器不儲存。
          背景定位只用在每小時一次的更新；沒給的話仍會在開啟 App 時定位。 -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -217,6 +218,48 @@
             android:label="@string/sc_tools_short"
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".assistant.LookActivity"
+            android:exported="false"
+            android:label="看圖"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".assistant.AgentCalendarActivity"
+            android:exported="false"
+            android:label="行事曆"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".assistant.AgentRolesActivity"
+            android:exported="false"
+            android:label="角色"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ux.NewsDeskActivity"
+            android:exported="false"
+            android:label="新聞"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ux.CardArrangeActivity"
+            android:exported="false"
+            android:label="調整卡片"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name=".ux.PrivacyActivity"
+            android:exported="false"
+            android:label="資料與隱私"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <receiver
+            android:name=".assistant.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="cc.huhm.splinklez.REMINDER" />
+            </intent-filter>
+        </receiver>
         <activity
             android:name=".widget.BusConfigActivity"
             android:exported="true"

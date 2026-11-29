@@ -267,13 +267,18 @@ object VoiceChat {
         )
     }
 
-    fun stream(message: String, conversationId: String?): Flow<JSONObject> = flow {
+    fun stream(message: String, conversationId: String?, files: JSONArray? = null, roleId: String? = null, voice: Boolean = true): Flow<JSONObject> = flow {
         val token = Graph.session.session.value?.token ?: throw UnauthorizedException()
         val body = JSONObject()
             .put("message", message)
             .put("conversationId", conversationId ?: JSONObject.NULL)
             .put("history", JSONArray())
-            .put("voice", true)
+            .put("voice", voice)
+            .put("client", "android")
+            .apply {
+                if (files != null && files.length() > 0) put("files", files)
+                if (!roleId.isNullOrBlank()) put("roleId", roleId)
+            }
             .toString()
             .toRequestBody("application/json; charset=utf-8".toMediaType())
         val req = Request.Builder()
