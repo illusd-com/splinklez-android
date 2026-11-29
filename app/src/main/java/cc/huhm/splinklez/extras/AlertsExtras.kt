@@ -36,6 +36,8 @@ import cc.huhm.splinklez.data.Quake
 import cc.huhm.splinklez.ui.short
 import cc.huhm.splinklez.ui.SpzHead
 import cc.huhm.splinklez.ui.Type
+import cc.huhm.splinklez.life.LifeHubActivity
+import cc.huhm.splinklez.life.LifePaneActivity
 
 /**
  * Called from the recovered 防災 (AlertsScreen) LazyColumn, right after its typhoon blocks
@@ -60,6 +62,14 @@ private fun DisasterTools() {
             Entry("🌀 颱風路徑潛勢・侵襲機率", "各鄉鎮七級風暴風圈侵襲機率") { ctx.startActivity(Intent(ctx, TyphoonActivity::class.java)) }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
             Entry("🧭 防災設施地圖", "最近的避難收容處所、AED、公廁") { ctx.startActivity(Intent(ctx, FacilitiesActivity::class.java)) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
+            Entry("急診壅塞", "急救責任醫院等候看診、推床與加護病床") { ctx.startActivity(Intent(ctx, LifePaneActivity::class.java).putExtra(LifePaneActivity.EXTRA_SLUG, "er")) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
+            Entry("防災包與緊急聯絡卡", "檢查清單、效期提醒，以及家庭聯絡資料") { ctx.startActivity(Intent(ctx, LifePaneActivity::class.java).putExtra(LifePaneActivity.EXTRA_SLUG, "gobag")) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
+            Entry("雷達回波與衛星雲圖", "中央氣象署最新圖層") { ctx.startActivity(Intent(ctx, LifePaneActivity::class.java).putExtra(LifePaneActivity.EXTRA_SLUG, "radar")) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
+            Entry("全部生活工具", "登山天氣、垃圾車提醒等 20 項") { ctx.startActivity(Intent(ctx, LifeHubActivity::class.java)) }
         }
     }
 }

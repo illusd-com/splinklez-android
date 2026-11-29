@@ -283,6 +283,24 @@
                 android:resource="@xml/widget_bus" />
         </receiver>
 
+        <!-- 1.5.0 生活工具 -->
+        <activity
+            android:name=".life.LifeHubActivity"
+            android:exported="false"
+            android:label="生活工具"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name=".life.LifePaneActivity"
+            android:exported="false"
+            android:label="生活工具"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".life.PomodoroActivity"
+            android:exported="false"
+            android:label="番茄鐘"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

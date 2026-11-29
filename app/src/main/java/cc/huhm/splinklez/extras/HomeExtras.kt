@@ -50,6 +50,9 @@ import cc.huhm.splinklez.assistant.LookActivity
 import cc.huhm.splinklez.ux.CardArrangeActivity
 import cc.huhm.splinklez.ux.NewsDeskActivity
 import cc.huhm.splinklez.ux.PrivacyActivity
+import cc.huhm.splinklez.life.LifeHubActivity
+import cc.huhm.splinklez.life.LifePaneActivity
+import cc.huhm.splinklez.life.PomodoroActivity
 import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.data.TyphoonBrief
 import cc.huhm.splinklez.ui.AppViewModel
@@ -148,6 +151,11 @@ object HomeExtras {
                 Link("新聞") { ctx.startActivity(Intent(ctx, NewsDeskActivity::class.java)) }
                 Link("調整卡片") { ctx.startActivity(Intent(ctx, CardArrangeActivity::class.java)) }
                 Link("資料與隱私") { ctx.startActivity(Intent(ctx, PrivacyActivity::class.java)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Link("生活工具") { ctx.startActivity(Intent(ctx, LifeHubActivity::class.java)) }
+                Link("急診壅塞") { ctx.startActivity(Intent(ctx, LifePaneActivity::class.java).putExtra(LifePaneActivity.EXTRA_SLUG, "er")) }
+                Link("番茄鐘") { ctx.startActivity(Intent(ctx, PomodoroActivity::class.java)) }
             }
             Text("Splinklez ${BuildConfig.VERSION_NAME}", style = Type.small, modifier = Modifier.padding(top = 8.dp))
         }
