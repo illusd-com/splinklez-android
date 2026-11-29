@@ -151,6 +151,16 @@ public class VersionPatch {
         return insertAfterRestart(m, add);
     }
 
+    static int hookNewsLive(MethodNode m) {
+        if (!"NewsPanel".equals(m.name)) return 0;
+        InsnList add = new InsnList();
+        add.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        add.add(new InsnNode(Opcodes.ICONST_0));
+        add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzNewsLive",
+            "(Landroidx/compose/runtime/Composer;I)V", false));
+        return insertAfterRestart(m, add);
+    }
+
     static int hookVmFail(MethodNode m) {
         if (!"VmLine".equals(m.name)) return 0;
         InsnList add = new InsnList();
@@ -190,6 +200,8 @@ public class VersionPatch {
                         if (cn.name.equals("cc/huhm/splinklez/ui/HomeScreenKt")) {
                             int h = hookWeatherStamp(m);
                             hooks += h; changed |= h > 0;
+                            h = hookNewsLive(m);
+                            hooks += h; changed |= h > 0;
                         }
                         if (cn.name.equals("cc/huhm/splinklez/ui/ChatScreenKt")) {
                             int h = hookChatBind(m);
@@ -226,7 +238,7 @@ public class VersionPatch {
         }
         System.out.println("version patch -> " + name + " (" + code + "): " + strings + " strings, " + ints + " version-code literals");
         System.out.println("hooks: " + hooks);
-        if (hooks != 7) throw new IllegalStateException("expected 7 hooks (Alerts, Trend, Ticker, Weather, ChatBind, MessageFail, VmFail), got " + hooks);
+        if (hooks != 8) throw new IllegalStateException("expected 8 hooks (Alerts, Trend, Ticker, Weather, NewsLive, ChatBind, MessageFail, VmFail), got " + hooks);
         if (ints != 4) throw new IllegalStateException("expected 4 version-code literals, got " + ints);
     }
 }

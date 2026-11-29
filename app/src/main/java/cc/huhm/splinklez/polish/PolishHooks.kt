@@ -29,6 +29,7 @@ import cc.huhm.splinklez.ui.ChatViewModel
 import cc.huhm.splinklez.ui.Ink
 import cc.huhm.splinklez.ui.Type
 import cc.huhm.splinklez.ui.VmRun
+import cc.huhm.splinklez.ux.TwinfoLiveCard
 
 /**
  * Recovered-JAR hooks (VersionPatch). Signatures must stay in sync with the 1.1.0 bytecode.
@@ -124,4 +125,10 @@ fun SpzVmFail(run: VmRun) {
         val last = vm?.bubbles?.value?.lastOrNull { it.role == "user" }?.text
         if (!last.isNullOrBlank()) vm?.send(last)
     }, onIgnore = { ignore = true })
+}
+
+/** First child of the recovered NewsPanel: Taiwan INFO livestream, server-driven via /api/live. */
+@Composable
+fun SpzNewsLive() {
+    TwinfoLiveCard()
 }

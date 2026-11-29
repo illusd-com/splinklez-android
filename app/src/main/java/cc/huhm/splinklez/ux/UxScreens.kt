@@ -292,6 +292,7 @@ class NewsDeskActivity : ComponentActivity() {
             val scroll = rememberScrollState()
             LaunchedEffect(items) { paged.reset() }
             Screen("新聞", "搜尋、分類與收藏", onBack = { finish() }, scroll = scroll) {
+                TwinfoLiveCard()
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("最新", style = Type.small.copy(fontWeight = if (tab == "feed") FontWeight.SemiBold else FontWeight.Normal, color = Ink.Lacquer), modifier = Modifier.clickable { tab = "feed" })
                     Text("收藏", style = Type.small.copy(fontWeight = if (tab == "saved") FontWeight.SemiBold else FontWeight.Normal, color = Ink.Lacquer), modifier = Modifier.clickable { tab = "saved" })
