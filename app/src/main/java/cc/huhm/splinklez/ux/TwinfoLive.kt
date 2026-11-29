@@ -163,6 +163,7 @@ private class LiveWeb(ctx: android.content.Context, private val onFullscreen: (B
     private val web = WebView(ctx)
     private var custom: View? = null
     private var customCb: WebChromeClient.CustomViewCallback? = null
+    private var dead = false
 
     init {
         addView(web, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -206,13 +207,23 @@ private class LiveWeb(ctx: android.content.Context, private val onFullscreen: (B
         web.loadUrl(url)
     }
 
+    fun destroy() {
+        if (dead) return
+        hideCustom()
+        dead = true
+        removeView(web)
+        web.destroy()
+    }
+
     fun onLeave() {
+        if (dead) return
         hideCustom()
         web.onPause()
         web.loadUrl("about:blank")
     }
 
     fun onBack() {
+        if (dead) return
         web.onResume()
         loadEmbed()
     }
