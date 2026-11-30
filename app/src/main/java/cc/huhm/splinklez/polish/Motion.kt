@@ -29,29 +29,38 @@ object Motion {
 
     /** Press scale on a View; cancelled if the user lifts or the system wants less motion. */
     fun press(view: View, down: Boolean) {
-        if (reduced(view.context)) return
-        val s = if (down) 0.97f else 1f
-        view.animate().scaleX(s).scaleY(s).setDuration(PRESS_MS).setInterpolator(SPRING).start()
+        try {
+            if (reduced(view.context)) return
+            val s = if (down) 0.97f else 1f
+            view.animate().scaleX(s).scaleY(s).setDuration(PRESS_MS).setInterpolator(SPRING).start()
+        } catch (_: Exception) {
+        }
     }
 
     fun enter(view: View) {
-        if (reduced(view.context)) {
-            view.alpha = 1f
-            view.translationY = 0f
-            return
+        try {
+            if (reduced(view.context)) {
+                view.alpha = 1f
+                view.translationY = 0f
+                return
+            }
+            view.alpha = 0f
+            view.translationY = 12f * view.resources.displayMetrics.density
+            view.animate().alpha(1f).translationY(0f).setDuration(ENTER_MS).setInterpolator(SPRING).start()
+        } catch (_: Exception) {
         }
-        view.alpha = 0f
-        view.translationY = 12f * view.resources.displayMetrics.density
-        view.animate().alpha(1f).translationY(0f).setDuration(ENTER_MS).setInterpolator(SPRING).start()
     }
 
     fun haptic(view: View, confirm: Boolean = false) {
-        val kind = if (confirm && Build.VERSION.SDK_INT >= 30) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.KEYBOARD_TAP
+        try {
+            val kind = if (confirm && Build.VERSION.SDK_INT >= 30) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.KEYBOARD_TAP
+            }
+            view.performHapticFeedback(kind)
+        } catch (_: Exception) {
         }
-        view.performHapticFeedback(kind)
     }
 
     fun minTouchPx(ctx: Context): Int {
