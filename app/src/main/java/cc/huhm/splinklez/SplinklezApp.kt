@@ -16,12 +16,15 @@ class SplinklezApp : Application() {
         super.attachBaseContext(base)
         CrashCatcher.install(this)
         LaunchGuard.install(this)
+        ExitReporter.install(this)
     }
 
     override fun onCreate() {
         super.onCreate()
         CrashCatcher.install(this)
         LaunchGuard.install(this)
+        ExitReporter.install(this)
+        if (LaunchGuard.isSafe) return
         safe("graph") { Graph.init(this) }
         safe("notifier") { Notifier.ensureChannels(this) }
         safe("announcementPopup") { AnnouncementPopup.install(this) }

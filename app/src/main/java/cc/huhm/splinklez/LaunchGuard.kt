@@ -6,13 +6,10 @@ import android.os.Looper
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Detects a crash on the previous launch (the process died before home had been
- * stable for [CLEAR_AFTER_MS]) and turns on safe mode: 1.5.0+ home first-frame
- * hooks become no-ops, so the next start shows a 1.4.0-equivalent 頭版.
- *
- * [launch_in_progress] is written synchronously in [install] (before the intro)
- * and cleared only after home has stayed up for 5 seconds. A native/ART crash
- * that CrashCatcher cannot see still leaves the marker set.
+ * [launch_in_progress] is written synchronously in [install] *before* Compose/intro,
+ * and cleared only after home has stayed up for 5 seconds. If the next launch still
+ * sees the marker, [isSafe] is set and MainActivity shows a plain-Views 安全模式
+ * (no Compose). A native/ART crash that CrashCatcher cannot see still leaves the marker.
  */
 object LaunchGuard {
     private const val PREF = "launch_guard"
@@ -36,13 +33,15 @@ object LaunchGuard {
             p.edit().putBoolean(KEY_SAFE, true).commit()
         }
         isSafe = p.getBoolean(KEY_SAFE, false)
-        // Durable write: a crash about a second later must still see this marker.
-        p.edit().putBoolean(KEY_IN_PROGRESS, true).commit()
+        // Only arm the crash marker when we are about to start the Compose path.
+        if (!isSafe) {
+            p.edit().putBoolean(KEY_IN_PROGRESS, true).commit()
+        }
     }
 
-    /** Call once the activity is showing; clears the crash marker after 5 s if we survive. */
+    /** Call once Compose is showing; clears the crash marker after 5 s if we survive. */
     fun scheduleHomeSettled(ctx: Context) {
-        if (clearPosted) return
+        if (isSafe || clearPosted) return
         clearPosted = true
         val app = ctx.applicationContext
         main.postDelayed({
@@ -53,5 +52,15 @@ object LaunchGuard {
                     .commit()
             }
         }, CLEAR_AFTER_MS)
+    }
+
+    /** 「重試」: leave safe mode and let the next process start try Compose again. */
+    fun clearSafeMode(ctx: Context) {
+        isSafe = false
+        ctx.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_SAFE, false)
+            .putBoolean(KEY_IN_PROGRESS, false)
+            .commit()
     }
 }
