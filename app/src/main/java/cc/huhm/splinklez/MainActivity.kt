@@ -4,14 +4,12 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import cc.huhm.splinklez.alerts.Notifier
 import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.location.AutoLocate
 import cc.huhm.splinklez.location.LocateHooks
-import cc.huhm.splinklez.ui.AppRoot
 import cc.huhm.splinklez.ui.UiPrefs
 import cc.huhm.splinklez.ui.UiTheme
 import cc.huhm.splinklez.widget.BaseWidget
@@ -35,7 +33,7 @@ class MainActivity : ComponentActivity() {
         runCatching { UiTheme.load(this) }.onFailure { CrashCatcher.record(this, it, "uiTheme") }
         runCatching { BaseWidget.refreshAll(this) }.onFailure { CrashCatcher.record(this, it, "widgets") }
         runCatching { CrashCatcher.offerReport(this) }
-        setContent { AppRoot() }
+        AppRootHost.setContent(this)
     }
 
     override fun onNewIntent(intent: Intent) {
