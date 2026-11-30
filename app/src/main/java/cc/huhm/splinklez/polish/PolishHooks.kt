@@ -82,7 +82,9 @@ private fun formatIndex(r: IndexRow): String {
 
 /** Prepended to the recovered WeatherPanel so 頭版天氣 shows a last-updated clock. */
 @Composable
-fun SpzWeatherStamp(city: String, state: WeatherState) {
+fun SpzWeatherStamp(city: String?, state: WeatherState?) {
+    // Recovered WeatherPanel can pass a null state on the first frame; a non-null
+    // Kotlin param would crash the whole app (1.5.1: "打不開").
     if (state !is WeatherState.Ok) return
     val at = remember(state.report) { PolishText.clockNow() }
     LastUpdatedText(null, extra = "${PolishText.lastUpdatedClock(at)}　約每十分鐘更新，不是即時觀測")
@@ -129,14 +131,10 @@ fun SpzVmFail(run: VmRun) {
 
 /** First child of the recovered NewsPanel: Taiwan INFO livestream, server-driven via /api/live.
  *  Always emits a single Column so the hook cannot leave NewsPanel with a broken slot table.
- *  Any failure in the live block is swallowed: the rest of the app must still open. */
+ *  TwinfoLiveCard itself must not throw; Compose forbids try/catch around composable calls. */
 @Composable
 fun SpzNewsLive() {
     Column(Modifier.fillMaxWidth()) {
-        try {
-            TwinfoLiveCard()
-        } catch (t: Throwable) {
-            android.util.Log.e("SpzNewsLive", "live block failed", t)
-        }
+        TwinfoLiveCard()
     }
 }
