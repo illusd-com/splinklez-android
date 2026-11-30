@@ -152,3 +152,7 @@ New Kotlin under `location/`; the recovered jar is untouched (it only calls the 
 * `VersionPatch.hookTrend` replaces `WeatherDetailScreenKt.Trend` with `SpzWeatherKt.SpzTrend` (temp labels above points, hour labels on their own row, fewer ticks). Expected hooks is now 2.
 * `CivicBand` bottom padding is nav-bar insets + 168 dp. Bus widget city spinner uses dark text on cream. Almanac shows 月相 when the API sends it.
 * `AlertsExtras` adds a 最近的有感地震 list (`Graph.api.quakes()`) and an opt-in 下雨前提醒 row (`saveAlertPrefs`).
+
+## 1.5.4 (versionCode 24): launch fail-safe + crash report
+
+`MainActivity` is now hand-written source (`MainActivity.kt`); `build_recovered_jar.py` drops the recovered class. `CrashCatcher` installs an uncaught handler in `attachBaseContext` (before ContentProviders) and offers 「回報問題」 on the next launch (`POST /api/app/crash`, stack + device model / Android version only). `SplinklezApp` wraps every startup init in try/catch so a single feature cannot take the process down. Location permission launchers are registered on `MainActivity` before `onCreate` and bound into `LocateHooks`.

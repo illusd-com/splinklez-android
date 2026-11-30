@@ -50,6 +50,12 @@ object LocateHooks : Application.ActivityLifecycleCallbacks {
 
     fun install(app: Application) = app.registerActivityLifecycleCallbacks(this)
 
+    /** Launchers registered on MainActivity before onCreate. Prefer these over registering later. */
+    fun bind(fgLauncher: ActivityResultLauncher<Array<String>>, bgLauncher: ActivityResultLauncher<String>) {
+        fg = fgLauncher
+        bg = bgLauncher
+    }
+
     fun openAppSettings(a: Context) {
         runCatching {
             a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -87,34 +93,56 @@ object LocateHooks : Application.ActivityLifecycleCallbacks {
         if (activity !is MainActivity) return
         val decor = activity.window.decorView as? ViewGroup ?: return
         if (decor.findViewWithTag<View>(TAG) != null) return
-        fg = activity.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { AutoLocate.onPermissionResult(activity) }
-        bg = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { AutoLocate.onPermissionResult(activity) }
-        val chip = build(activity)
-        decor.addView(chip.view.parent as View, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-
-        val vm = runCatching { ViewModelProvider(activity)[AppViewModel::class.java] }.getOrNull() ?: return
-        activity.lifecycleScope.launch {
-            activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(vm.tab, vm.article, vm.settingsOpen, vm.weatherOpen, vm.page) { tab, article, settings, weather, page ->
-                    tab == Tab.Home && article == null && settings != true && weather == null && page == null
-                }.combine(vm.session) { home, session -> home && session != null }
-                    .combine(AutoLocate.state) { show, st -> show && st is AutoLocate.State.NeedPermission }
-                    .combine(AutoLocate.denied) { show, denied -> show && !denied }
-                    .collect { show ->
-                        chip.wanted = show
-                        apply(chip)
-                    }
+        // Launchers should already be bound from MainActivity. Registering here is a last-resort
+        // fallback and is wrapped so a late registration cannot crash launch.
+        if (fg == null) {
+            try {
+                fg = activity.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+                    AutoLocate.onPermissionResult(activity)
+                }
+            } catch (_: Throwable) {
+                fg = null
+            }
+        }
+        if (bg == null) {
+            try {
+                bg = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+                    AutoLocate.onPermissionResult(activity)
+                }
+            } catch (_: Throwable) {
+                bg = null
+            }
+        }
+        runCatching {
+            val chip = build(activity)
+            decor.addView(chip.view.parent as View, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            val vm = ViewModelProvider(activity)[AppViewModel::class.java]
+            activity.lifecycleScope.launch {
+                activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    combine(vm.tab, vm.article, vm.settingsOpen, vm.weatherOpen, vm.page) { tab, article, settings, weather, page ->
+                        tab == Tab.Home && article == null && settings != true && weather == null && page == null
+                    }.combine(vm.session) { home, session -> home && session != null }
+                        .combine(AutoLocate.state) { show, st -> show && st is AutoLocate.State.NeedPermission }
+                        .combine(AutoLocate.denied) { show, denied -> show && !denied }
+                        .collect { show ->
+                            chip.wanted = show
+                            apply(chip)
+                        }
+                }
             }
         }
     }
 
     override fun onActivityResumed(activity: Activity) {
         if (activity !is MainActivity) return
-        AutoLocate.mainRef = WeakReference(activity)
-        AutoLocate.refreshPerm(activity)
-        AutoLocate.ensureWorker(activity)
-        // Opening the app locates right away (the 15 s gap only stops duplicate runs).
-        AutoLocate.scope.launch { AutoLocate.run(activity) }
+        try {
+            AutoLocate.mainRef = WeakReference(activity)
+            AutoLocate.refreshPerm(activity)
+            AutoLocate.ensureWorker(activity)
+            // Opening the app locates right away (the 15 s gap only stops duplicate runs).
+            AutoLocate.scope.launch { AutoLocate.run(activity) }
+        } catch (_: Throwable) {
+        }
     }
 
     override fun onActivityDestroyed(activity: Activity) {
