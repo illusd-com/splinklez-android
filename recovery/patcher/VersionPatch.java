@@ -108,6 +108,65 @@ public class VersionPatch {
         return 0;
     }
 
+    /** First real instruction after {@code n} (skips labels, frames, line numbers). */
+    static AbstractInsnNode nextCode(AbstractInsnNode n) {
+        for (n = n.getNext(); n != null; n = n.getNext()) {
+            if (n.getOpcode() >= 0) return n;
+        }
+        return null;
+    }
+
+    /**
+     * Insert at the start of the {@code shouldExecute}-true body, not before the skip check.
+     * Hooks that always emit UI must not run when the parent is about to {@code skipToGroupEnd}:
+     * that crashes Compose with "No nodes can be emitted before calling skipAndEndGroup"
+     * (1.5.1/1.5.2 {@code NewsPanel} + {@code SpzNewsLive}).
+     */
+    static int insertAfterShouldExecute(MethodNode m, InsnList add) {
+        AbstractInsnNode start = null;
+        for (AbstractInsnNode n : m.instructions.toArray()) {
+            if (n instanceof MethodInsnNode inv && "startRestartGroup".equals(inv.name)) {
+                start = n;
+                break;
+            }
+        }
+        if (start == null) return 0;
+        AbstractInsnNode should = null;
+        for (AbstractInsnNode n = start.getNext(); n != null; n = n.getNext()) {
+            if (n instanceof MethodInsnNode inv && "shouldExecute".equals(inv.name)) {
+                should = n;
+                break;
+            }
+        }
+        if (should == null) return 0;
+        AbstractInsnNode j = nextCode(should);
+        // Some compilers store the boolean then reload it before the branch.
+        while (j != null) {
+            int op = j.getOpcode();
+            if (op >= Opcodes.ISTORE && op <= Opcodes.ASTORE) {
+                j = nextCode(j);
+                continue;
+            }
+            if (op >= Opcodes.ILOAD && op <= Opcodes.ALOAD) {
+                j = nextCode(j);
+                continue;
+            }
+            break;
+        }
+        if (!(j instanceof JumpInsnNode jmp)) return 0;
+        int op = jmp.getOpcode();
+        if (op == Opcodes.IFEQ) {
+            // false -> skip path; fall-through is the body
+            m.instructions.insert(jmp, add);
+            return 1;
+        }
+        if (op == Opcodes.IFNE) {
+            m.instructions.insert(jmp.label, add);
+            return 1;
+        }
+        return 0;
+    }
+
     static int hookWeatherStamp(MethodNode m) {
         if (!"WeatherPanel".equals(m.name)) return 0;
         InsnList add = new InsnList();
@@ -158,7 +217,7 @@ public class VersionPatch {
         add.add(new InsnNode(Opcodes.ICONST_0));
         add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzNewsLive",
             "(Landroidx/compose/runtime/Composer;I)V", false));
-        return insertAfterRestart(m, add);
+        return insertAfterShouldExecute(m, add);
     }
 
     static int hookVmFail(MethodNode m) {
