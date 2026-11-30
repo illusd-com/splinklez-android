@@ -24,8 +24,8 @@ android {
         applicationId = "cc.huhm.splinklez"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.5.3"
+        versionCode = 24
+        versionName = "1.5.4"
 
         buildConfigField("String", "API_BASE", "\"https://splinklez.huhm.cc\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
@@ -63,6 +63,10 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Keep uncompressed, 16 KB-aligned JNI libs (Android 15+ / 16 KB page-size devices).
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 }
 
