@@ -34,7 +34,14 @@ import cc.huhm.splinklez.ux.TwinfoLiveCard
 /**
  * Recovered-JAR hooks (VersionPatch). Signatures must stay in sync with the 1.1.0 bytecode.
  * Ticker replaces MastheadKt.Ticker so the 頭版跑馬燈 is unique, pausable, and marked 收盤・非即時.
+ *
+ * 1.5.5: [basicMarquee] is a 1.5.0 first-frame Compose Foundation API. It is gated off until
+ * Samsung Android 17 launch crashes are confirmed fixed; the static line still shows 收盤・非即時.
  */
+internal object PolishFlags {
+    const val TICKER_MARQUEE = false
+}
+
 @Composable
 fun SpzTicker(market: Market, modifier: Modifier, dark: Boolean) {
     val rows = remember(market) { PolishText.uniqueBy(market.indices) { it.name } }
@@ -48,7 +55,7 @@ fun SpzTicker(market: Market, modifier: Modifier, dark: Boolean) {
         Text("證交所 ${market.date}　${PolishText.CLOSED_NOTE}", style = Type.kicker.copy(color = dim), modifier = Modifier.semantics { contentDescription = "證交所收盤，不是即時報價" })
         if (!expanded) {
             val line = rows.joinToString("　　") { formatIndex(it) }
-            val marqueeMod = if (reducedMotion || paused) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+            val marqueeMod = if (!PolishFlags.TICKER_MARQUEE || reducedMotion || paused) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE)
             Text(
                 line,
                 style = Type.small.copy(color = ink, fontFamily = FontFamily.Monospace),

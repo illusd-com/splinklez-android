@@ -24,8 +24,8 @@ android {
         applicationId = "cc.huhm.splinklez"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "1.5.4"
+        versionCode = 25
+        versionName = "1.5.5"
 
         buildConfigField("String", "API_BASE", "\"https://splinklez.huhm.cc\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
@@ -63,6 +63,8 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // 1.5.5: baseline.prof changed in 1.5.0 and may crash ART on some Samsung Android 17 devices.
+        resources.excludes += "assets/dexopt/**"
         // Keep uncompressed, 16 KB-aligned JNI libs (Android 15+ / 16 KB page-size devices).
         jniLibs {
             useLegacyPackaging = false
