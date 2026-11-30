@@ -89,6 +89,7 @@ object CrashCatcher {
         sw.append("android=").append(Build.VERSION.RELEASE)
             .append(" sdk=").append(Build.VERSION.SDK_INT.toString()).append('\n')
         sw.append("time=").append(System.currentTimeMillis().toString()).append('\n')
+        sw.append("safeMode=").append(LaunchGuard.isSafe.toString()).append('\n')
         error.printStackTrace(PrintWriter(sw))
         file(ctx).writeText(sw.toString().take(MAX))
     }
@@ -101,6 +102,7 @@ object CrashCatcher {
             .put("manufacturer", Build.MANUFACTURER)
             .put("androidVersion", Build.VERSION.RELEASE)
             .put("sdk", Build.VERSION.SDK_INT)
+            .put("safeMode", LaunchGuard.isSafe)
             .put("stack", text.take(MAX))
         val body = j.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val req = Request.Builder()
