@@ -102,3 +102,12 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
+// 1.5.5: AGP still packs assets/dexopt from dependency baseline profiles even
+// when packaging.resources.excludes lists them. Disable the ArtProfile tasks
+// so the APK does not include baseline.prof / baseline.profm.
+tasks.configureEach {
+    if (name.contains("ArtProfile") || name.contains("StartupProfile")) {
+        enabled = false
+    }
+}
