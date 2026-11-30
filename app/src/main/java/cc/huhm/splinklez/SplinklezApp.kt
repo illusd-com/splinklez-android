@@ -15,11 +15,13 @@ class SplinklezApp : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         CrashCatcher.install(this)
+        LaunchGuard.install(this)
     }
 
     override fun onCreate() {
         super.onCreate()
         CrashCatcher.install(this)
+        LaunchGuard.install(this)
         safe("graph") { Graph.init(this) }
         safe("notifier") { Notifier.ensureChannels(this) }
         safe("announcementPopup") { AnnouncementPopup.install(this) }

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import cc.huhm.splinklez.LaunchGuard
 import cc.huhm.splinklez.data.IndexRow
 import cc.huhm.splinklez.data.Market
 import cc.huhm.splinklez.data.WeatherState
@@ -44,6 +45,7 @@ internal object PolishFlags {
 
 @Composable
 fun SpzTicker(market: Market, modifier: Modifier, dark: Boolean) {
+    if (LaunchGuard.isSafe) return
     val rows = remember(market) { PolishText.uniqueBy(market.indices) { it.name } }
     if (rows.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
@@ -90,6 +92,7 @@ private fun formatIndex(r: IndexRow): String {
 /** Prepended to the recovered WeatherPanel so 頭版天氣 shows a last-updated clock. */
 @Composable
 fun SpzWeatherStamp(city: String?, state: WeatherState?) {
+    if (LaunchGuard.isSafe) return
     // Recovered WeatherPanel can pass a null state on the first frame; a non-null
     // Kotlin param would crash the whole app (1.5.1: "打不開").
     if (state !is WeatherState.Ok) return
@@ -104,6 +107,7 @@ object AgentRetry {
 
 @Composable
 fun SpzChatBind(vm: ChatViewModel) {
+    if (LaunchGuard.isSafe) return
     DisposableEffect(vm) {
         AgentRetry.chat = vm
         onDispose { if (AgentRetry.chat === vm) AgentRetry.chat = null }
@@ -112,6 +116,7 @@ fun SpzChatBind(vm: ChatViewModel) {
 
 @Composable
 fun SpzMessageFail(bubble: Bubble) {
+    if (LaunchGuard.isSafe) return
     var ignore by remember(bubble.id) { mutableStateOf(false) }
     val err = bubble.error
     if (ignore || err.isNullOrBlank()) return
@@ -126,6 +131,7 @@ fun SpzMessageFail(bubble: Bubble) {
 
 @Composable
 fun SpzVmFail(run: VmRun) {
+    if (LaunchGuard.isSafe) return
     var ignore by remember(run.step, run.name) { mutableStateOf(false) }
     if (ignore || !run.done || run.ok) return
     val raw = run.error.orEmpty().ifBlank { run.stderr.orEmpty() }.ifBlank { "VM 執行失敗" }
@@ -141,7 +147,8 @@ fun SpzVmFail(run: VmRun) {
  *  TwinfoLiveCard itself must not throw; Compose forbids try/catch around composable calls. */
 @Composable
 fun SpzNewsLive() {
+    // Always emit a single Column so the hook cannot leave NewsPanel with a broken slot table.
     Column(Modifier.fillMaxWidth()) {
-        TwinfoLiveCard()
+        if (!LaunchGuard.isSafe) TwinfoLiveCard()
     }
 }

@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         runCatching { BaseWidget.refreshAll(this) }.onFailure { CrashCatcher.record(this, it, "widgets") }
         runCatching { CrashCatcher.offerReport(this) }
         AppRootHost.setContent(this)
+        LaunchGuard.scheduleHomeSettled(this)
     }
 
     override fun onNewIntent(intent: Intent) {
