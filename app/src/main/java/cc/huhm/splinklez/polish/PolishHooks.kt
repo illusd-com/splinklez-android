@@ -127,8 +127,16 @@ fun SpzVmFail(run: VmRun) {
     }, onIgnore = { ignore = true })
 }
 
-/** First child of the recovered NewsPanel: Taiwan INFO livestream, server-driven via /api/live. */
+/** First child of the recovered NewsPanel: Taiwan INFO livestream, server-driven via /api/live.
+ *  Always emits a single Column so the hook cannot leave NewsPanel with a broken slot table.
+ *  Any failure in the live block is swallowed: the rest of the app must still open. */
 @Composable
 fun SpzNewsLive() {
-    TwinfoLiveCard()
+    Column(Modifier.fillMaxWidth()) {
+        try {
+            TwinfoLiveCard()
+        } catch (t: Throwable) {
+            android.util.Log.e("SpzNewsLive", "live block failed", t)
+        }
+    }
 }

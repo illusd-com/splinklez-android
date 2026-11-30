@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -58,6 +59,8 @@ import cc.huhm.splinklez.polish.SourceLine
 import cc.huhm.splinklez.ui.Ink
 import cc.huhm.splinklez.ui.Type
 
+private const val TAG = "TwinfoLive"
+
 data class LiveInfo(
     val live: Boolean,
     val videoId: String?,
@@ -71,54 +74,62 @@ fun TwinfoLiveCard() {
     var info by remember { mutableStateOf<LiveInfo?>(null) }
     var open by remember { mutableStateOf(true) }
     var fullscreen by remember { mutableStateOf(false) }
+    var playerFailed by remember { mutableStateOf(false) }
     val player = remember { mutableStateOf<LiveWeb?>(null) }
     LaunchedEffect(Unit) {
         info = runCatching {
             val j = Net.get("/api/live")
             LiveInfo(
                 live = j.optBoolean("live"),
-                videoId = j.optString("videoId").ifBlank { null },
-                title = j.optString("title").ifBlank { null },
-                source = j.optString("source").ifBlank { null },
+                videoId = j.optString("videoId").let { if (it.isBlank() || it == "null") null else it },
+                title = j.optString("title").let { if (it.isBlank() || it == "null") null else it },
+                source = j.optString("source").let { if (it.isBlank() || it == "null") null else it },
             )
         }.getOrElse { LiveInfo(false, null, null, null) }
     }
     val cur = info
-    if (cur == null) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            Text("Taiwan INFO 直播", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Ink.Hair))
-        }
-        return
-    }
-    if (!cur.live || cur.videoId.isNullOrBlank()) {
-        Text(
-            "目前沒有直播。來源：Taiwan INFO",
-            style = Type.small.copy(color = Ink.Ink2),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        )
-        return
-    }
-    BackHandler(enabled = fullscreen) { player.value?.exitFullscreen() }
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFC42B1C)).semantics { contentDescription = "直播中" })
-            Spacer(Modifier.width(8.dp))
-            Text("直播中", style = Type.kicker.copy(color = Color(0xFFC42B1C), fontWeight = FontWeight.Bold))
-            Spacer(Modifier.width(8.dp))
-            Text("Taiwan INFO 直播", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
-            Text(if (open) "收合" else "展開", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.heightInClickable { open = !open })
-        }
-        if (!cur.title.isNullOrBlank()) {
-            Text(cur.title!!, style = Type.small, modifier = Modifier.padding(top = 4.dp))
-        }
-        AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Column {
-                Spacer(Modifier.height(8.dp))
-                LiveWebFrame(onFullscreen = { fullscreen = it }, holder = player)
+    val showPlayer = !playerFailed && cur != null && cur.live && !cur.videoId.isNullOrBlank()
+
+    // One root always: no early return (keeps the NewsPanel hook's slot table stable).
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        when {
+            cur == null -> {
+                Text("Taiwan INFO 直播", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Ink.Hair))
+            }
+            !showPlayer -> {
+                Text(
+                    "目前沒有直播。來源：Taiwan INFO",
+                    style = Type.small.copy(color = Ink.Ink2),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            else -> {
+                BackHandler(enabled = fullscreen) { runCatching { player.value?.exitFullscreen() } }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFC42B1C)).semantics { contentDescription = "直播中" })
+                    Spacer(Modifier.width(8.dp))
+                    Text("直播中", style = Type.kicker.copy(color = Color(0xFFC42B1C), fontWeight = FontWeight.Bold))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Taiwan INFO 直播", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                    Text(if (open) "收合" else "展開", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.heightInClickable { open = !open })
+                }
+                if (!cur.title.isNullOrBlank()) {
+                    Text(cur.title!!, style = Type.small, modifier = Modifier.padding(top = 4.dp))
+                }
+                AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    Column {
+                        Spacer(Modifier.height(8.dp))
+                        LiveWebFrame(
+                            onFullscreen = { fullscreen = it },
+                            holder = player,
+                            onFail = { playerFailed = true },
+                        )
+                    }
+                }
+                SourceLine("Taiwan INFO · 點播放器才會出聲")
             }
         }
-        SourceLine("Taiwan INFO · 點播放器才會出聲")
     }
 }
 
@@ -126,33 +137,48 @@ private fun Modifier.heightInClickable(onClick: () -> Unit) =
     this.padding(vertical = 8.dp, horizontal = 4.dp).clickable(onClick = onClick)
 
 @Composable
-private fun LiveWebFrame(onFullscreen: (Boolean) -> Unit, holder: androidx.compose.runtime.MutableState<LiveWeb?>) {
+private fun LiveWebFrame(
+    onFullscreen: (Boolean) -> Unit,
+    holder: androidx.compose.runtime.MutableState<LiveWeb?>,
+    onFail: () -> Unit,
+) {
     val life = LocalLifecycleOwner.current
     var web by remember { mutableStateOf<LiveWeb?>(null) }
     DisposableEffect(life, web) {
         val w = web
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
-                Lifecycle.Event.ON_PAUSE -> w?.onLeave()
-                Lifecycle.Event.ON_RESUME -> w?.onBack()
+                Lifecycle.Event.ON_PAUSE -> runCatching { w?.onLeave() }
+                Lifecycle.Event.ON_RESUME -> runCatching { w?.onBack() }
                 else -> {}
             }
         }
         life.lifecycle.addObserver(obs)
         onDispose {
-            life.lifecycle.removeObserver(obs)
-            w?.onLeave()
+            runCatching { life.lifecycle.removeObserver(obs) }
+            runCatching { w?.onLeave() }
         }
     }
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1A1612))) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { ctx -> LiveWeb(ctx, onFullscreen).also { web = it; holder.value = it; it.loadEmbed() } },
-            onRelease = {
-                it.onLeave()
-                it.destroy()
-                if (web === it) web = null
-                if (holder.value === it) holder.value = null
+            factory = { ctx ->
+                try {
+                    LiveWeb(ctx, onFullscreen).also { web = it; holder.value = it; it.loadEmbed() }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "WebView create failed", t)
+                    onFail()
+                    FrameLayout(ctx)
+                }
+            },
+            onRelease = { view ->
+                val live = view as? LiveWeb
+                if (live != null) {
+                    runCatching { live.onLeave() }
+                    runCatching { live.destroy() }
+                    if (web === live) web = null
+                    if (holder.value === live) holder.value = null
+                }
             },
         )
     }
@@ -160,7 +186,12 @@ private fun LiveWebFrame(onFullscreen: (Boolean) -> Unit, holder: androidx.compo
 
 @SuppressLint("SetJavaScriptEnabled")
 private class LiveWeb(ctx: android.content.Context, private val onFullscreen: (Boolean) -> Unit) : FrameLayout(ctx) {
-    private val web = WebView(ctx)
+    private val web: WebView = try {
+        WebView(ctx)
+    } catch (t: Throwable) {
+        Log.e(TAG, "WebView constructor failed", t)
+        throw t
+    }
     private var custom: View? = null
     private var customCb: WebChromeClient.CustomViewCallback? = null
     private var dead = false
@@ -203,6 +234,7 @@ private class LiveWeb(ctx: android.content.Context, private val onFullscreen: (B
     fun exitFullscreen() { hideCustom() }
 
     fun loadEmbed() {
+        if (dead) return
         val url = BuildConfig.API_BASE.trimEnd('/') + "/embed/live?embed=1"
         web.loadUrl(url)
     }
@@ -211,28 +243,32 @@ private class LiveWeb(ctx: android.content.Context, private val onFullscreen: (B
         if (dead) return
         hideCustom()
         dead = true
-        removeView(web)
-        web.destroy()
+        runCatching { removeView(web) }
+        runCatching { web.destroy() }
     }
 
     fun onLeave() {
         if (dead) return
         hideCustom()
-        web.onPause()
-        web.loadUrl("about:blank")
+        runCatching {
+            web.onPause()
+            web.loadUrl("about:blank")
+        }
     }
 
     fun onBack() {
         if (dead) return
-        web.onResume()
-        loadEmbed()
+        runCatching {
+            web.onResume()
+            loadEmbed()
+        }
     }
 
     private fun hideCustom() {
         val v = custom ?: run { web.visibility = View.VISIBLE; onFullscreen(false); return }
         (v.parent as? ViewGroup)?.removeView(v)
         custom = null
-        customCb?.onCustomViewHidden()
+        runCatching { customCb?.onCustomViewHidden() }
         customCb = null
         web.visibility = View.VISIBLE
         onFullscreen(false)
