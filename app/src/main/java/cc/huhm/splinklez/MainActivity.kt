@@ -35,6 +35,13 @@ class MainActivity : ComponentActivity() {
         if (LaunchGuard.isSafe) {
             super.onCreate(savedInstanceState)
             showSafeMode()
+            runCatching { CrashCatcher.install(this) }
+            runCatching { CrashCatcher.autoPostPending(this) }
+            // scheduleHomeSettled no-ops while isSafe; still drop the boot marker
+            // after the Views screen has been set, so the next open is not flagged.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                BootProbe.clearBootMarker(this)
+            }, 2_000)
             return
         }
         LocateHooks.bind(locateFg, locateBg)
@@ -46,7 +53,7 @@ class MainActivity : ComponentActivity() {
         runCatching { UiPrefs.load(this) }.onFailure { CrashCatcher.record(this, it, "uiPrefs") }
         runCatching { UiTheme.load(this) }.onFailure { CrashCatcher.record(this, it, "uiTheme") }
         runCatching { BaseWidget.refreshAll(this) }.onFailure { CrashCatcher.record(this, it, "widgets") }
-        runCatching { CrashCatcher.offerReport(this) }
+        runCatching { CrashCatcher.autoPostPending(this) }
         AppRootHost.setContent(this)
         LaunchGuard.scheduleHomeSettled(this)
     }

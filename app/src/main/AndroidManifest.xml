@@ -308,6 +308,13 @@
             android:label="番茄鐘"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
+        <!-- 1.5.8: first provider (highest initOrder). File-only boot probe; no OkHttp/Compose. -->
+        <provider
+            android:name=".BootProbeProvider"
+            android:authorities="${applicationId}.boot-probe"
+            android:exported="false"
+            android:initOrder="2147483647" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
