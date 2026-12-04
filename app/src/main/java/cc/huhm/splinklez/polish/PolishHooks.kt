@@ -44,8 +44,15 @@ internal object PolishFlags {
 }
 
 @Composable
-fun SpzTicker(market: Market, modifier: Modifier, dark: Boolean) {
+fun SpzTicker(market: Market?, modifier: Modifier?, dark: Boolean) {
+    // Recovered MastheadKt.Ticker is a Compose function with a default modifier.
+    // Callers that omit it pass null plus a $default bit; the original body
+    // coalesced that to Modifier. The 1.5.0 hook replaced the body and forwarded
+    // the raw (nullable) argument, which NPEd on Samsung S24+ / SDK 37
+    // (1.5.8: "進入首頁一秒後閃退", stack at SpzTicker parameter modifier).
     if (LaunchGuard.isSafe) return
+    if (market == null) return
+    val mod = modifier ?: Modifier
     val rows = remember(market) { PolishText.uniqueBy(market.indices) { it.name } }
     if (rows.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
@@ -53,7 +60,7 @@ fun SpzTicker(market: Market, modifier: Modifier, dark: Boolean) {
     val reducedMotion = Motion.reduced(LocalContext.current)
     val ink = if (dark) Ink.Paper else Ink.Ink
     val dim = Ink.Ink2
-    Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Column(mod.fillMaxWidth().padding(vertical = 6.dp)) {
         Text("證交所 ${market.date}　${PolishText.CLOSED_NOTE}", style = Type.kicker.copy(color = dim), modifier = Modifier.semantics { contentDescription = "證交所收盤，不是即時報價" })
         if (!expanded) {
             val line = rows.joinToString("　　") { formatIndex(it) }
