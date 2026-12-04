@@ -61,34 +61,25 @@ object BootProbe {
         val started = File(d, BOOT_FILE)
         if (started.exists()) {
             val prev = runCatching { started.readText() }.getOrDefault("")
-            File(d, INCOMPLETE_FILE).writeText(
-                buildString {
-                    append("where=incomplete_boot
-")
-                    append("version=").append(BuildConfig.VERSION_NAME)
-                    append(" (").append(BuildConfig.VERSION_CODE).append(")
-")
-                    append("device=").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('
-')
-                    append("android=").append(Build.VERSION.RELEASE)
-                    append(" sdk=").append(Build.VERSION.SDK_INT).append('
-')
-                    append("time=").append(System.currentTimeMillis()).append('
-')
-                    append("previousBoot=
-").append(prev.take(4_000))
-                }.take(MAX)
-            )
+            val body = buildString {
+                appendLine("where=incomplete_boot")
+                append("version=").append(BuildConfig.VERSION_NAME)
+                append(" (").append(BuildConfig.VERSION_CODE).appendLine(")")
+                append("device=").append(Build.MANUFACTURER).append(" ").appendLine(Build.MODEL)
+                append("android=").append(Build.VERSION.RELEASE)
+                append(" sdk=").appendLine(Build.VERSION.SDK_INT)
+                append("time=").appendLine(System.currentTimeMillis())
+                appendLine("previousBoot=")
+                append(prev.take(4_000))
+            }
+            File(d, INCOMPLETE_FILE).writeText(body.take(MAX))
         }
         started.writeText(
             buildString {
-                append("t=").append(System.currentTimeMillis()).append('
-')
+                append("t=").appendLine(System.currentTimeMillis())
                 append("version=").append(BuildConfig.VERSION_NAME)
-                append(" (").append(BuildConfig.VERSION_CODE).append(")
-")
-                append("sdk=").append(Build.VERSION.SDK_INT).append('
-')
+                append(" (").append(BuildConfig.VERSION_CODE).appendLine(")")
+                append("sdk=").appendLine(Build.VERSION.SDK_INT)
             }
         )
     }
@@ -110,18 +101,13 @@ object BootProbe {
         val d = dir(ctx)
         d.mkdirs()
         val sw = StringWriter()
-        sw.append("where=").append(where).append('
-')
+        sw.append("where=").append(where).appendLine()
         sw.append("version=").append(BuildConfig.VERSION_NAME)
-            .append(" (").append(BuildConfig.VERSION_CODE.toString()).append(")
-")
-        sw.append("device=").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('
-')
+            .append(" (").append(BuildConfig.VERSION_CODE.toString()).appendLine(")")
+        sw.append("device=").append(Build.MANUFACTURER).append(" ").appendLine(Build.MODEL)
         sw.append("android=").append(Build.VERSION.RELEASE)
-            .append(" sdk=").append(Build.VERSION.SDK_INT.toString()).append('
-')
-        sw.append("time=").append(System.currentTimeMillis().toString()).append('
-')
+            .append(" sdk=").appendLine(Build.VERSION.SDK_INT.toString())
+        sw.append("time=").appendLine(System.currentTimeMillis().toString())
         error.printStackTrace(PrintWriter(sw))
         File(d, "last_crash.txt").writeText(sw.toString().take(MAX))
     }
