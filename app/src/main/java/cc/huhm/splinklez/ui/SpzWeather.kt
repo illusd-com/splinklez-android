@@ -32,7 +32,11 @@ import java.time.format.DateTimeFormatter
  */
 @Composable
 fun SpzTrend(d: Any) {
-    val hours = hoursOf(d)
+    if (!cc.huhm.splinklez.HookGuard.on(cc.huhm.splinklez.HookGuard.TREND)) {
+        Text("溫度趨勢圖暫停顯示。", style = Type.serifBody, modifier = Modifier.padding(vertical = 8.dp))
+        return
+    }
+    val hours = runCatching { hoursOf(d) }.getOrDefault(emptyList())
     if (hours.size < 2) {
         Text("目前沒有未來 24 小時的溫度資料。", style = Type.serifBody, modifier = Modifier.padding(vertical = 8.dp))
         return

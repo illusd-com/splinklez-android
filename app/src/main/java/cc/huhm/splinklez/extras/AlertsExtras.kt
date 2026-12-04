@@ -48,6 +48,7 @@ import cc.huhm.splinklez.polish.rememberPaged
  * the website says so explicitly, and now the app does too.
  */
 fun typhoonEmpty(scope: LazyListScope) {
+    if (!cc.huhm.splinklez.HookGuard.on(cc.huhm.splinklez.HookGuard.ALERTS)) return
     scope.item(key = "spz-ty-empty") { TyphoonEmptyNote() }
     scope.item(key = "spz-quakes") { QuakeReports() }
     scope.item(key = "spz-rain-adv") { RainAdvanceRow() }
