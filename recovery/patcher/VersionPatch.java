@@ -97,7 +97,7 @@ public class VersionPatch {
         return 1;
     }
 
-    /** Call a composable immediately after startRestartGroup so it paints as the first child. */
+    /** Call immediately after startRestartGroup. Only safe for hooks that emit no Compose nodes. */
     static int insertAfterRestart(MethodNode m, InsnList add) {
         for (AbstractInsnNode n : m.instructions.toArray()) {
             if (n instanceof MethodInsnNode inv && "startRestartGroup".equals(inv.name)) {
@@ -116,13 +116,32 @@ public class VersionPatch {
         return null;
     }
 
+    /** Local that holds the Composer after startRestartGroup, else the original Composer argument. */
+    static int composerLocal(MethodNode m) {
+        Type[] args = Type.getArgumentTypes(m.desc);
+        int slot = (m.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1, orig = -1;
+        for (Type t : args) {
+            if (t.getDescriptor().equals("Landroidx/compose/runtime/Composer;")) orig = slot;
+            slot += t.getSize();
+        }
+        for (AbstractInsnNode n : m.instructions.toArray()) {
+            if (n instanceof MethodInsnNode inv && "startRestartGroup".equals(inv.name)) {
+                AbstractInsnNode s = nextCode(n);
+                if (s instanceof VarInsnNode v && v.getOpcode() == Opcodes.ASTORE) return v.var;
+                break;
+            }
+        }
+        return orig;
+    }
+
     /**
-     * Insert at the start of the {@code shouldExecute}-true body, not before the skip check.
-     * Hooks that always emit UI must not run when the parent is about to {@code skipToGroupEnd}:
-     * that crashes Compose with "No nodes can be emitted before calling skipAndEndGroup"
-     * (1.5.1/1.5.2 {@code NewsPanel} + {@code SpzNewsLive}).
+     * Insert at the start of the real composable body: after {@code shouldExecute} says run,
+     * and after {@code startDefaults}/{@code endDefaults} if present.
+     * Emitting nodes before that, or when the group is about to {@code skipToGroupEnd},
+     * crashes with "No nodes can be emitted before calling skipAndEndGroup"
+     * (1.5.1/1.5.2 NewsPanel; 1.5.9 WeatherPanel on Samsung SDK 37).
      */
-    static int insertAfterShouldExecute(MethodNode m, InsnList add) {
+    static int insertAtComposableBody(MethodNode m, InsnList add) {
         AbstractInsnNode start = null;
         for (AbstractInsnNode n : m.instructions.toArray()) {
             if (n instanceof MethodInsnNode inv && "startRestartGroup".equals(inv.name)) {
@@ -140,66 +159,63 @@ public class VersionPatch {
         }
         if (should == null) return 0;
         AbstractInsnNode j = nextCode(should);
-        // Some compilers store the boolean then reload it before the branch.
         while (j != null) {
             int op = j.getOpcode();
-            if (op >= Opcodes.ISTORE && op <= Opcodes.ASTORE) {
-                j = nextCode(j);
-                continue;
-            }
-            if (op >= Opcodes.ILOAD && op <= Opcodes.ALOAD) {
-                j = nextCode(j);
-                continue;
-            }
+            if (op >= Opcodes.ISTORE && op <= Opcodes.ASTORE) { j = nextCode(j); continue; }
+            if (op >= Opcodes.ILOAD && op <= Opcodes.ALOAD) { j = nextCode(j); continue; }
             break;
         }
         if (!(j instanceof JumpInsnNode jmp)) return 0;
         int op = jmp.getOpcode();
-        if (op == Opcodes.IFEQ) {
-            // false -> skip path; fall-through is the body
-            m.instructions.insert(jmp, add);
+        AbstractInsnNode at;
+        if (op == Opcodes.IFEQ) at = jmp.getNext();
+        else if (op == Opcodes.IFNE) at = jmp.label;
+        else return 0;
+
+        AbstractInsnNode endDef = null;
+        boolean sawStart = false;
+        for (AbstractInsnNode n = at; n != null; n = n.getNext()) {
+            if (n instanceof MethodInsnNode inv) {
+                if ("startDefaults".equals(inv.name)) sawStart = true;
+                if (sawStart && "endDefaults".equals(inv.name)) { endDef = n; break; }
+            }
+        }
+        if (endDef != null) {
+            m.instructions.insert(endDef, add);
             return 1;
         }
-        if (op == Opcodes.IFNE) {
-            m.instructions.insert(jmp.label, add);
-            return 1;
-        }
-        return 0;
+        if (op == Opcodes.IFEQ) m.instructions.insert(jmp, add);
+        else m.instructions.insert(jmp.label, add);
+        return 1;
     }
 
     static int hookWeatherStamp(MethodNode m) {
         if (!"WeatherPanel".equals(m.name)) return 0;
+        int composer = composerLocal(m);
+        if (composer < 0) throw new IllegalStateException("hook: no Composer in WeatherPanel");
         InsnList add = new InsnList();
         add.add(new VarInsnNode(Opcodes.ALOAD, 0));
         add.add(new VarInsnNode(Opcodes.ALOAD, 1));
-        add.add(new VarInsnNode(Opcodes.ALOAD, 4));
+        add.add(new VarInsnNode(Opcodes.ALOAD, composer));
         add.add(new InsnNode(Opcodes.ICONST_0));
         add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzWeatherStamp",
             "(Ljava/lang/String;Lcc/huhm/splinklez/data/WeatherState;Landroidx/compose/runtime/Composer;I)V", false));
-        return insertAfterRestart(m, add);
+        return insertAtComposableBody(m, add);
     }
 
     static int hookChatBind(MethodNode m) {
         if (!"ChatScreen".equals(m.name)) return 0;
-        // (AppViewModel, ChatViewModel, Composer, II)
+        // Non-composable: ChatScreen has a startDefaults region with skipToGroupEnd.
         InsnList add = new InsnList();
         add.add(new VarInsnNode(Opcodes.ALOAD, 1));
-        add.add(new VarInsnNode(Opcodes.ALOAD, 2));
-        add.add(new InsnNode(Opcodes.ICONST_0));
         add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzChatBind",
-            "(Lcc/huhm/splinklez/ui/ChatViewModel;Landroidx/compose/runtime/Composer;I)V", false));
+            "(Lcc/huhm/splinklez/ui/ChatViewModel;)V", false));
         return insertAfterRestart(m, add);
     }
 
     static int hookMessageFail(MethodNode m) {
         if (!"MessageBlock".equals(m.name)) return 0;
-        // slot 0 = Bubble, composer is the last Composer argument
-        Type[] args = Type.getArgumentTypes(m.desc);
-        int slot = (m.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1, composer = -1;
-        for (Type t : args) {
-            if (t.getDescriptor().equals("Landroidx/compose/runtime/Composer;")) composer = slot;
-            slot += t.getSize();
-        }
+        int composer = composerLocal(m);
         if (composer < 0) throw new IllegalStateException("hook: no Composer in MessageBlock");
         InsnList add = new InsnList();
         add.add(new VarInsnNode(Opcodes.ALOAD, (m.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1));
@@ -207,28 +223,32 @@ public class VersionPatch {
         add.add(new InsnNode(Opcodes.ICONST_0));
         add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzMessageFail",
             "(Lcc/huhm/splinklez/ui/Bubble;Landroidx/compose/runtime/Composer;I)V", false));
-        return insertAfterRestart(m, add);
+        return insertAtComposableBody(m, add);
     }
 
     static int hookNewsLive(MethodNode m) {
         if (!"NewsPanel".equals(m.name)) return 0;
+        int composer = composerLocal(m);
+        if (composer < 0) throw new IllegalStateException("hook: no Composer in NewsPanel");
         InsnList add = new InsnList();
-        add.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        add.add(new VarInsnNode(Opcodes.ALOAD, composer));
         add.add(new InsnNode(Opcodes.ICONST_0));
         add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzNewsLive",
             "(Landroidx/compose/runtime/Composer;I)V", false));
-        return insertAfterShouldExecute(m, add);
+        return insertAtComposableBody(m, add);
     }
 
     static int hookVmFail(MethodNode m) {
         if (!"VmLine".equals(m.name)) return 0;
+        int composer = composerLocal(m);
+        if (composer < 0) throw new IllegalStateException("hook: no Composer in VmLine");
         InsnList add = new InsnList();
         add.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        add.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        add.add(new VarInsnNode(Opcodes.ALOAD, composer));
         add.add(new InsnNode(Opcodes.ICONST_0));
         add.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "cc/huhm/splinklez/polish/PolishHooksKt", "SpzVmFail",
             "(Lcc/huhm/splinklez/ui/VmRun;Landroidx/compose/runtime/Composer;I)V", false));
-        return insertAfterRestart(m, add);
+        return insertAtComposableBody(m, add);
     }
 
     public static void main(String[] a) throws Exception {

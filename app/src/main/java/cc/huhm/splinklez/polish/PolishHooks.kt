@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,18 +111,19 @@ object AgentRetry {
     @Volatile var chat: ChatViewModel? = null
 }
 
-@Composable
-fun SpzChatBind(vm: ChatViewModel) {
-    if (LaunchGuard.isSafe) return
-    DisposableEffect(vm) {
-        AgentRetry.chat = vm
-        onDispose { if (AgentRetry.chat === vm) AgentRetry.chat = null }
-    }
+/**
+ * Not a @Composable: ChatScreen's startDefaults region can skipToGroupEnd, so
+ * emitting a DisposableEffect at attach-time (or during defaults) crashes Compose.
+ * A plain assignment is safe even if the composition is about to be skipped.
+ */
+fun SpzChatBind(vm: ChatViewModel?) {
+    if (vm != null) AgentRetry.chat = vm
 }
 
 @Composable
-fun SpzMessageFail(bubble: Bubble) {
+fun SpzMessageFail(bubble: Bubble?) {
     if (LaunchGuard.isSafe) return
+    if (bubble == null) return
     var ignore by remember(bubble.id) { mutableStateOf(false) }
     val err = bubble.error
     if (ignore || err.isNullOrBlank()) return
@@ -137,8 +137,9 @@ fun SpzMessageFail(bubble: Bubble) {
 }
 
 @Composable
-fun SpzVmFail(run: VmRun) {
+fun SpzVmFail(run: VmRun?) {
     if (LaunchGuard.isSafe) return
+    if (run == null) return
     var ignore by remember(run.step, run.name) { mutableStateOf(false) }
     if (ignore || !run.done || run.ok) return
     val raw = run.error.orEmpty().ifBlank { run.stderr.orEmpty() }.ifBlank { "VM 執行失敗" }
