@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import cc.huhm.splinklez.HookGuard
 import cc.huhm.splinklez.LaunchGuard
 import cc.huhm.splinklez.data.IndexRow
 import cc.huhm.splinklez.data.Market
@@ -52,7 +53,12 @@ fun SpzTicker(market: Market?, modifier: Modifier?, dark: Boolean) {
     if (LaunchGuard.isSafe) return
     if (market == null) return
     val mod = modifier ?: Modifier
-    val rows = remember(market) { PolishText.uniqueBy(market.indices) { it.name } }
+    if (!HookGuard.on(HookGuard.TICKER)) {
+        // Kill-switch fallback: one plain line, no state, no clickable.
+        Text("證交所 ${market.date}　${PolishText.CLOSED_NOTE}", style = Type.kicker.copy(color = Ink.Ink2), modifier = mod.padding(vertical = 6.dp))
+        return
+    }
+    val rows = remember(market) { runCatching { PolishText.uniqueBy(market.indices) { it.name } }.getOrDefault(emptyList()) }
     if (rows.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
     var paused by remember { mutableStateOf(false) }
@@ -62,7 +68,7 @@ fun SpzTicker(market: Market?, modifier: Modifier?, dark: Boolean) {
     Column(mod.fillMaxWidth().padding(vertical = 6.dp)) {
         Text("證交所 ${market.date}　${PolishText.CLOSED_NOTE}", style = Type.kicker.copy(color = dim), modifier = Modifier.semantics { contentDescription = "證交所收盤，不是即時報價" })
         if (!expanded) {
-            val line = rows.joinToString("　　") { formatIndex(it) }
+            val line = rows.joinToString("　　") { safeIndex(it) }
             val marqueeMod = if (!PolishFlags.TICKER_MARQUEE || reducedMotion || paused) Modifier else Modifier.basicMarquee(iterations = Int.MAX_VALUE)
             Text(
                 line,
@@ -82,12 +88,14 @@ fun SpzTicker(market: Market?, modifier: Modifier?, dark: Boolean) {
             }
         } else {
             rows.forEach { r ->
-                Text(formatIndex(r), style = Type.small.copy(color = ink, fontFamily = FontFamily.Monospace), modifier = Modifier.padding(vertical = 2.dp))
+                Text(safeIndex(r), style = Type.small.copy(color = ink, fontFamily = FontFamily.Monospace), modifier = Modifier.padding(vertical = 2.dp))
             }
             Text("收合", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.heightIn(min = 48.dp).clickable { expanded = false; paused = false }.padding(8.dp))
         }
     }
 }
+
+private fun safeIndex(r: IndexRow): String = runCatching { formatIndex(r) }.getOrDefault(r.name)
 
 private fun formatIndex(r: IndexRow): String {
     val arrow = if (r.change > 0) "▲" else if (r.change < 0) "▼" else "—"
@@ -101,9 +109,11 @@ fun SpzWeatherStamp(city: String?, state: WeatherState?) {
     if (LaunchGuard.isSafe) return
     // Recovered WeatherPanel can pass a null state on the first frame; a non-null
     // Kotlin param would crash the whole app (1.5.1: "打不開").
+    if (!HookGuard.on(HookGuard.WEATHER)) return
     if (state !is WeatherState.Ok) return
-    val at = remember(state.report) { PolishText.clockNow() }
-    LastUpdatedText(null, extra = "${PolishText.lastUpdatedClock(at)}　約每十分鐘更新，不是即時觀測")
+    val at = remember(state.report) { runCatching { PolishText.clockNow() }.getOrNull() }
+    val clock = at?.let { runCatching { PolishText.lastUpdatedClock(it) }.getOrNull() } ?: return
+    LastUpdatedText(null, extra = "$clock　約每十分鐘更新，不是即時觀測")
 }
 
 /** Bound from the recovered ChatScreen so fail rows can resend the last question. */
@@ -117,13 +127,13 @@ object AgentRetry {
  * A plain assignment is safe even if the composition is about to be skipped.
  */
 fun SpzChatBind(vm: ChatViewModel?) {
-    if (vm != null) AgentRetry.chat = vm
+    if (vm != null && HookGuard.on(HookGuard.CHAT_BIND)) AgentRetry.chat = vm
 }
 
 @Composable
 fun SpzMessageFail(bubble: Bubble?) {
     if (LaunchGuard.isSafe) return
-    if (bubble == null) return
+    if (bubble == null || !HookGuard.on(HookGuard.MESSAGE_FAIL)) return
     var ignore by remember(bubble.id) { mutableStateOf(false) }
     val err = bubble.error
     if (ignore || err.isNullOrBlank()) return
@@ -139,7 +149,7 @@ fun SpzMessageFail(bubble: Bubble?) {
 @Composable
 fun SpzVmFail(run: VmRun?) {
     if (LaunchGuard.isSafe) return
-    if (run == null) return
+    if (run == null || !HookGuard.on(HookGuard.VM_FAIL)) return
     var ignore by remember(run.step, run.name) { mutableStateOf(false) }
     if (ignore || !run.done || run.ok) return
     val raw = run.error.orEmpty().ifBlank { run.stderr.orEmpty() }.ifBlank { "VM 執行失敗" }
@@ -157,6 +167,6 @@ fun SpzVmFail(run: VmRun?) {
 fun SpzNewsLive() {
     // Always emit a single Column so the hook cannot leave NewsPanel with a broken slot table.
     Column(Modifier.fillMaxWidth()) {
-        if (!LaunchGuard.isSafe) TwinfoLiveCard()
+        if (!LaunchGuard.isSafe && HookGuard.on(HookGuard.NEWS_LIVE)) TwinfoLiveCard()
     }
 }

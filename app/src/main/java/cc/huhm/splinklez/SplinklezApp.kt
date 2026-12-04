@@ -24,7 +24,9 @@ class SplinklezApp : Application() {
         super.onCreate()
         runCatching { CrashCatcher.install(this) }
         runCatching { LaunchGuard.install(this) }
+        runCatching { HookGuard.load(this) }
         if (LaunchGuard.isSafe) return
+        runCatching { HookGuard.refresh(this) }
         safe("graph") { Graph.init(this) }
         safe("notifier") { Notifier.ensureChannels(this) }
         safe("announcementPopup") { AnnouncementPopup.install(this) }

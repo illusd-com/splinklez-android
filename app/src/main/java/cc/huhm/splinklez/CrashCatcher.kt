@@ -123,7 +123,7 @@ object CrashCatcher {
             .put("androidVersion", Build.VERSION.RELEASE)
             .put("sdk", Build.VERSION.SDK_INT)
             .put("safeMode", LaunchGuard.isSafe)
-            .put("stack", text.take(MAX))
+            .put("stack", (HookGuard.state() + (HookGuard.lastAutoDisabled?.let { " autoDisabled=$it" } ?: "") + "\n" + text).take(MAX))
         val body = j.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val req = Request.Builder()
             .url(BuildConfig.API_BASE.trimEnd('/') + "/api/app/crash")
