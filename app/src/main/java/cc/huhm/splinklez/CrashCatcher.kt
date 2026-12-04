@@ -57,6 +57,26 @@ object CrashCatcher {
         runCatching { file(ctx).delete() }
     }
 
+    /**
+     * Auto-POST any file left by [BootProbe] / the uncaught handler.
+     * Used because this phone never reached the 「回報問題」 dialog.
+     */
+    fun autoPostPending(ctx: Context) {
+        val app = ctx.applicationContext
+        scope.launch {
+            val crash = pending(app)
+            val incomplete = BootProbe.pendingIncomplete(app)
+            val text = listOfNotNull(crash, incomplete).joinToString("\n----\n")
+            if (text.isBlank()) return@launch
+            val ok = runCatching { post(app, text) }.getOrDefault(false)
+            Log.i(TAG, "autoPost ok=$ok bytes=${text.length}")
+            if (ok) {
+                clear(app)
+                BootProbe.clearIncomplete(app)
+            }
+        }
+    }
+
     /** Offer to send the last crash. Never blocks the app from opening if the dialog fails. */
     fun offerReport(activity: android.app.Activity) {
         val text = pending(activity) ?: return

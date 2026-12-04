@@ -14,16 +14,16 @@ import cc.huhm.splinklez.location.LocateHooks
 class SplinklezApp : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
-        CrashCatcher.install(this)
-        LaunchGuard.install(this)
-        ExitReporter.install(this)
+        // Keep this method tiny. 1.5.7 called ExitReporter here and the phone
+        // never reached MainActivity / 安全模式; class-loading OkHttp + exit
+        // reasons at this point is a leading suspect.
+        runCatching { LaunchGuard.install(this) }
     }
 
     override fun onCreate() {
         super.onCreate()
-        CrashCatcher.install(this)
-        LaunchGuard.install(this)
-        ExitReporter.install(this)
+        runCatching { CrashCatcher.install(this) }
+        runCatching { LaunchGuard.install(this) }
         if (LaunchGuard.isSafe) return
         safe("graph") { Graph.init(this) }
         safe("notifier") { Notifier.ensureChannels(this) }

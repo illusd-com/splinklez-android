@@ -50,6 +50,7 @@ object LaunchGuard {
                     .edit()
                     .putBoolean(KEY_IN_PROGRESS, false)
                     .commit()
+                BootProbe.clearBootMarker(app)
             }
         }, CLEAR_AFTER_MS)
     }
