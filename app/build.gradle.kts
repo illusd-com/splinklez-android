@@ -24,12 +24,14 @@ android {
         applicationId = "cc.huhm.splinklez"
         minSdk = 26
         targetSdk = 35
-        versionCode = 33
-        versionName = "1.6.0"
+        versionCode = 34
+        versionName = "1.6.1"
 
         buildConfigField("String", "API_BASE", "\"https://splinklez.huhm.cc\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
         buildConfigField("boolean", "PUSH_ENABLED", "true")
+        // 1.6.1: Vosk/JNA bring mips, armeabi and x86 copies that no phone needs and that made the APK 49 MB. Keep 64-bit ARM, 32-bit ARM and x86_64 (emulator).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -67,7 +69,8 @@ android {
         resources.excludes += "assets/dexopt/**"
         // Keep uncompressed, 16 KB-aligned JNI libs (Android 15+ / 16 KB page-size devices).
         jniLibs {
-            useLegacyPackaging = false
+            // 1.6.1: store libs compressed and let the installer extract them (small APK, no in-APK .so mapping needs).
+            useLegacyPackaging = true
         }
     }
 }
