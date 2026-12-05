@@ -37,32 +37,37 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun SpzHead(no: String, title: String, aside: String = "") {
-    // Title on its own line, never squeezed by the aside; the aside (更新時間、城市…) sits under it, then a rule.
+    SpzHead(no, title, aside, trailing = null)
+}
+
+/** Title keeps one line and priority; aside (時間、城市) goes underneath; trailing action never wraps. */
+@Composable
+internal fun SpzHead(no: String, title: String, trailing: @Composable () -> Unit) {
+    SpzHead(no, title, aside = "", trailing = trailing)
+}
+
+@Composable
+internal fun SpzHead(no: String, title: String, aside: String, trailing: (@Composable () -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.Top) {
-            Text(no, style = Type.section.copy(color = Ink.Lacquer))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(no, style = Type.section.copy(color = Ink.Lacquer), maxLines = 1, softWrap = false)
             Spacer(Modifier.width(8.dp))
-            Text(title, style = Type.section, modifier = Modifier.weight(1f))
+            Text(
+                title,
+                style = Type.section,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
         }
         if (aside.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
-            Text(aside, style = Type.kicker, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Ink))
-    }
-}
-
-/** Variant with a short trailing action (e.g. 「防災頁 →」) at the right of the title row. */
-@Composable
-internal fun SpzHead(no: String, title: String, trailing: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(no, style = Type.section.copy(color = Ink.Lacquer))
-            Spacer(Modifier.width(8.dp))
-            Text(title, style = Type.section, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            trailing()
+            Text(aside, style = Type.kicker, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(6.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Ink))

@@ -178,11 +178,8 @@ private fun CivicCard(id: String, city: String, raw: JSONObject?, onQuery: (Stri
     }
     // One Column: head, then body, stacked top to bottom (the Rise wrapper is a Box, so nothing here may be a sibling).
     Column(Modifier.fillMaxWidth()) {
-        SpzHead("‧", label) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (aside.isNotBlank()) Text(aside, style = Type.kicker, maxLines = 2)
-                PressChip(if (retrying) "更新中…" else "重新整理", selected = false) { if (!retrying) retry() }
-            }
+        SpzHead("‧", label, aside) {
+            PressChip(if (retrying) "更新中…" else "重新整理", selected = false) { if (!retrying) retry() }
         }
         Spacer(Modifier.height(8.dp))
         if (searchable) {
@@ -207,10 +204,14 @@ private fun CivicCard(id: String, city: String, raw: JSONObject?, onQuery: (Stri
 }
 
 private fun asideOf(id: String, city: String, d: JSONObject): String = when (id) {
-    "closures" -> d.optString("updatedAt").takeIf { it.isNotBlank() && it != "null" }?.let { "更新 $it" } ?: d.optString("date")
+    "closures" -> d.optString("updatedAt").takeIf { it.isNotBlank() && it != "null" }?.let { short(it) }?.let { "$it 更新" }
+        ?: d.optString("date")
     "warnings", "air", "outage", "produce" -> city
     "reservoir" -> d.optString("region").takeIf { it.isNotBlank() }?.let { "${it}部優先" }.orEmpty()
-    "oil" -> if (d.optBoolean("upcoming")) "下週一生效 ${d.str("effectiveIso")}" else "生效 ${d.str("effectiveIso").ifBlank { d.str("effective") }}"
+    "oil" -> {
+        val at = short(d.str("effectiveIso")).ifBlank { d.str("effective") }
+        if (d.optBoolean("upcoming")) "下週一生效 $at" else if (at.isNotBlank()) "生效 $at" else ""
+    }
     "fx" -> "臺灣銀行牌告"
     "invoice" -> d.optJSONArray("periods")?.optJSONObject(0)?.str("title").orEmpty()
     "holidays" -> d.optJSONObject("today")?.let { if (it.optBoolean("isOff")) "今天放假" else if (it.optBoolean("makeup")) "今天補班" else "今天上班" }.orEmpty()
@@ -290,8 +291,8 @@ private fun Body(id: String, city: String, d: JSONObject) {
                 items.take(4).forEachIndexed { i, o ->
                     Column(Modifier.weight(1f).staggerRow(i)) {
                         Text(o.str("name").replace("汽油", "").replace("無鉛", "無鉛 "), style = Type.small, maxLines = 1)
-                        val price = o.optDouble("price")
-                        if (price.isNaN()) Text("–", style = Type.num)
+                        val price = o.goodNum("price")
+                        if (price == null) Text("–", style = Type.num)
                         else SpzCountUp(price, Type.num.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), 1, Ink.Ink)
                         Text("元／公升", style = Type.small.copy(fontSize = 10.sp))
                     }
@@ -531,7 +532,7 @@ private fun Source(text: String) {
 
 @Composable
 private fun ReservoirRow(i: Int, r: JSONObject) {
-    val pct = r.optDouble("percent").takeIf { !it.isNaN() }
+    val pct = r.goodNum("percent")?.takeIf { it in 0.0..150.0 }
     var go by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(60L * i); go = true }
     val f by animateFloatAsState(if (go) ((pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f) else 0f, tween(700, easing = EASE), label = "res")
@@ -567,6 +568,9 @@ internal fun PressChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         label,
         style = Type.small.copy(fontWeight = FontWeight.Bold, color = if (selected) Ink.Lacquer else Ink.Ink2),
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
         modifier = Modifier
             .graphicsLayer { scaleX = s; scaleY = s }
             .clip(shape)
@@ -605,7 +609,10 @@ private fun aqiColor(aqi: Double): Color = when {
 // ---- JSON helpers ----
 
 internal fun JSONObject.str(k: String): String = if (isNull(k)) "" else optString(k).let { if (it == "null") "" else it }
-private fun JSONObject.num(k: String, d: Int): String = optDouble(k).let { if (it.isNaN()) "–" else String.format("%.${d}f", it) }
+/** Official feeds use -999 / -99 for a missing or maintained instrument. */
+private fun isSentinel(n: Double): Boolean = !n.isFinite() || n <= -99.0 || n >= 9990.0
+private fun JSONObject.goodNum(k: String): Double? = optDouble(k).takeIf { !isSentinel(it) }
+private fun JSONObject.num(k: String, d: Int): String = goodNum(k)?.let { String.format("%.${d}f", it) } ?: "–"
 internal fun JSONObject.objs(k: String): List<JSONObject> = optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
 private fun JSONObject.strs(k: String): List<String> = optJSONArray(k)?.let { a: JSONArray -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
 

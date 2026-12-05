@@ -40,10 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
-import cc.huhm.splinklez.BuildConfig
 import cc.huhm.splinklez.announce.AnnouncementActivity
+import cc.huhm.splinklez.announce.LegalActivity
 import cc.huhm.splinklez.announce.UpdateLogActivity
-import cc.huhm.splinklez.announce.openLink
 import cc.huhm.splinklez.assistant.AgentCalendarActivity
 import cc.huhm.splinklez.assistant.AgentRolesActivity
 import cc.huhm.splinklez.assistant.LookActivity
@@ -125,44 +124,54 @@ object HomeExtras {
         }
     }
 
+    /**
+     * Native 欄目 at the bottom of 頭版. Replaces the old web-style plaintext
+     * link grid (and the version line). Each row opens a native screen; legal
+     * pages open in the in-app document viewer, not the system browser.
+     */
     @Composable
     fun FooterLinks() {
         val ctx = LocalContext.current
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Link("公告") { ctx.startActivity(Intent(ctx, AnnouncementActivity::class.java)) }
-                Link("更新日誌") { ctx.startActivity(Intent(ctx, UpdateLogActivity::class.java)) }
-                Link("隱私權政策") { openLink(ctx, BuildConfig.API_BASE + "/privacy") }
-                Link("服務條款") { openLink(ctx, BuildConfig.API_BASE + "/terms") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Link("颱風潛勢") { ctx.startActivity(Intent(ctx, TyphoonActivity::class.java)) }
-                Link("防災設施") { ctx.startActivity(Intent(ctx, FacilitiesActivity::class.java)) }
-                Link("代理人工具") { ctx.startActivity(Intent(ctx, AgentConnectActivity::class.java)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Link("看圖") { ctx.startActivity(Intent(ctx, LookActivity::class.java)) }
-                Link("角色") { ctx.startActivity(Intent(ctx, AgentRolesActivity::class.java)) }
-                Link("行事曆") { ctx.startActivity(Intent(ctx, AgentCalendarActivity::class.java)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Link("新聞") { ctx.startActivity(Intent(ctx, NewsDeskActivity::class.java)) }
-                Link("調整卡片") { ctx.startActivity(Intent(ctx, CardArrangeActivity::class.java)) }
-                Link("資料與隱私") { ctx.startActivity(Intent(ctx, PrivacyActivity::class.java)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Link("生活工具") { ctx.startActivity(Intent(ctx, LifeHubActivity::class.java)) }
-                Link("急診壅塞") { ctx.startActivity(Intent(ctx, LifePaneActivity::class.java).putExtra(LifePaneActivity.EXTRA_SLUG, "er")) }
-                Link("番茄鐘") { ctx.startActivity(Intent(ctx, PomodoroActivity::class.java)) }
-            }
-            Text("Splinklez ${BuildConfig.VERSION_NAME}", style = Type.small, modifier = Modifier.padding(top = 8.dp))
+        Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)) {
+            Text("欄目", style = Type.kicker.copy(color = Ink.Lacquer), modifier = Modifier.padding(bottom = 4.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Ink))
+            Group("本報")
+            RowItem("公告") { ctx.startActivity(Intent(ctx, AnnouncementActivity::class.java)) }
+            RowItem("更新日誌") { ctx.startActivity(Intent(ctx, UpdateLogActivity::class.java)) }
+            RowItem("新聞") { ctx.startActivity(Intent(ctx, NewsDeskActivity::class.java)) }
+            Group("防災與生活")
+            RowItem("颱風潛勢") { ctx.startActivity(Intent(ctx, TyphoonActivity::class.java)) }
+            RowItem("防災設施") { ctx.startActivity(Intent(ctx, FacilitiesActivity::class.java)) }
+            RowItem("生活工具") { ctx.startActivity(Intent(ctx, LifeHubActivity::class.java)) }
+            RowItem("急診壅塞") { ctx.startActivity(Intent(ctx, LifePaneActivity::class.java).putExtra(LifePaneActivity.EXTRA_SLUG, "er")) }
+            RowItem("番茄鐘") { ctx.startActivity(Intent(ctx, PomodoroActivity::class.java)) }
+            Group("代理人")
+            RowItem("看圖") { ctx.startActivity(Intent(ctx, LookActivity::class.java)) }
+            RowItem("角色") { ctx.startActivity(Intent(ctx, AgentRolesActivity::class.java)) }
+            RowItem("行事曆") { ctx.startActivity(Intent(ctx, AgentCalendarActivity::class.java)) }
+            RowItem("代理人工具") { ctx.startActivity(Intent(ctx, AgentConnectActivity::class.java)) }
+            Group("設定")
+            RowItem("調整卡片") { ctx.startActivity(Intent(ctx, CardArrangeActivity::class.java)) }
+            RowItem("資料與隱私") { ctx.startActivity(Intent(ctx, PrivacyActivity::class.java)) }
+            RowItem("隱私權政策") { LegalActivity.open(ctx, "隱私權政策", "/privacy") }
+            RowItem("服務條款") { LegalActivity.open(ctx, "服務條款", "/terms") }
         }
     }
 
     @Composable
-    private fun Link(label: String, onClick: () -> Unit) {
-        Text(label, style = Type.small.copy(color = Ink.Ink2), modifier = Modifier.clickable(onClick = onClick).padding(vertical = 6.dp))
+    private fun Group(label: String) {
+        Text(label, style = Type.kicker, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+    }
+
+    @Composable
+    private fun RowItem(label: String, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = Type.body, maxLines = 1, modifier = Modifier.weight(1f))
+            Text("›", style = Type.small.copy(color = Ink.Ink2))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Hair))
     }
 }
