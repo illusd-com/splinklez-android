@@ -52,6 +52,18 @@ object AgentImage {
         throw IllegalStateException("圖片壓縮失敗")
     }
 
+    fun shrinkBitmap(bm: Bitmap): ByteArray {
+        val scale = minOf(1f, 1280f / maxOf(bm.width, bm.height).coerceAtLeast(1))
+        val src = if (scale < 1f) Bitmap.createScaledBitmap(bm, (bm.width * scale).toInt().coerceAtLeast(1), (bm.height * scale).toInt().coerceAtLeast(1), true) else bm
+        for (q in intArrayOf(86, 75, 62, 50)) {
+            val out = ByteArrayOutputStream()
+            src.compress(Bitmap.CompressFormat.JPEG, q, out)
+            if (out.size() <= 800 * 1024) return out.toByteArray()
+            if (q == 50) return out.toByteArray()
+        }
+        throw IllegalStateException("圖片壓縮失敗")
+    }
+
     data class Uploaded(val id: String, val name: String)
 
     suspend fun upload(jpeg: ByteArray, name: String = "photo.jpg"): Uploaded = withContext(Dispatchers.IO) {

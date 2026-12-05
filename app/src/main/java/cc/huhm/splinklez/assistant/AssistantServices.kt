@@ -42,8 +42,14 @@ class SplinklezVoiceService : VoiceInteractionService() {
         var current: SplinklezVoiceService? = null
             private set
 
-        fun reopen(): Boolean = try {
-            current?.showSession(Bundle(), 0)
+        fun reopen(): Boolean = showNow()
+
+        /** Opens the orb, asking Android for the current screen when we are the default assistant. */
+        fun showNow(): Boolean = try {
+            current?.showSession(
+                Bundle(),
+                VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT,
+            )
             current != null
         } catch (_: RuntimeException) {
             false

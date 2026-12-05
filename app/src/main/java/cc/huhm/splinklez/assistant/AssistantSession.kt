@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -31,6 +32,7 @@ import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.data.TtsClip
 import cc.huhm.splinklez.data.UnauthorizedException
 import android.app.KeyguardManager
+import android.app.assist.AssistStructure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -70,6 +72,10 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
     private lateinit var action: TextView
     private lateinit var cont: TextView
     private lateinit var debug: TextView
+    private lateinit var seeing: TextView
+    private val voice: VoiceSession by lazy { VoiceSession(context, host) }
+    @Volatile private var lastShot: Bitmap? = null
+    @Volatile private var lastAssist = ""
 
     private enum class Pending { NONE, LOGIN, MIC, RETRY }
     private var pending = Pending.NONE
@@ -78,8 +84,6 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onCreate() {
         super.onCreate()
-        // The orb only listens to you; never ask the system for the screen's text or a screenshot.
-        setDisabledShowContext(SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT)
         window?.window?.let { w ->
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
@@ -152,12 +156,20 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             visibility = View.GONE
             setOnClickListener { onAction() }
         }
+        seeing = TextView(context).apply {
+            text = "正在看螢幕"
+            setTextColor(palette.dim)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
         cont = TextView(context).apply {
-            text = "在 App 中繼續"
+            text = "開啟 App"
             setTextColor(palette.dim)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             val p = dp(10f).toInt()
             setPadding(p, p / 2, p, p / 2)
+            visibility = View.GONE
             setOnClickListener { openApp() }
         }
         debug = TextView(context).apply {
@@ -168,6 +180,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             visibility = View.GONE
         }
         val lp = { h: Int -> LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h) }
+        panel.addView(seeing, lp(ViewGroup.LayoutParams.WRAP_CONTENT))
         panel.addView(heard, lp(ViewGroup.LayoutParams.WRAP_CONTENT))
         panel.addView(replyScroll, lp(ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f).toInt() })
         panel.addView(orb, LinearLayout.LayoutParams(dp(120f).toInt(), dp(120f).toInt()).apply { topMargin = dp(4f).toInt() })
@@ -250,8 +263,67 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
 
     override fun onDestroy() {
         stopAll()
+        clearShot()
         scope.cancel()
         super.onDestroy()
+    }
+
+    override fun onHandleScreenshot(screenshot: Bitmap?) {
+        lastShot = screenshot
+    }
+
+    override fun onHandleAssist(state: AssistState) {
+        super.onHandleAssist(state)
+        lastAssist = flatten(state.assistStructure)
+    }
+
+    private fun flatten(s: AssistStructure?): String {
+        if (s == null) return ""
+        val sb = StringBuilder()
+        for (i in 0 until s.windowNodeCount) walk(s.getWindowNodeAt(i).rootViewNode, sb)
+        return sb.toString().trim().take(4000)
+    }
+
+    private fun walk(n: AssistStructure.ViewNode?, sb: StringBuilder) {
+        if (n == null) return
+        val t = sequenceOf(n.text, n.contentDescription).map { it?.toString()?.trim() }.firstOrNull { !it.isNullOrBlank() }
+        if (!t.isNullOrBlank() && t.length < 400) {
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append(t)
+        }
+        for (i in 0 until n.childCount) walk(n.getChildAt(i), sb)
+    }
+
+    private fun clearShot() {
+        lastShot = null
+        lastAssist = ""
+    }
+
+    private val host = object : VoiceSession.Host {
+        override val recorder get() = this@AssistantSession.recorder
+        override val player get() = this@AssistantSession.player
+        override var conversationId: String?
+            get() = this@AssistantSession.conversationId
+            set(v) { this@AssistantSession.conversationId = v }
+        override var finishListening: Boolean
+            get() = this@AssistantSession.finishListening
+            set(v) { this@AssistantSession.finishListening = v }
+        override fun setHeard(s: String) { heard.text = s }
+        override fun setReply(s: CharSequence) { reply.text = s }
+        override fun setSeeing(on: Boolean) { seeing.visibility = if (on) View.VISIBLE else View.GONE }
+        override fun setMode(mode: OrbView.Mode) { orb.mode = mode }
+        override fun setLevel(level: Float) { orb.level = level }
+        override fun note(s: String) { this@AssistantSession.note(s) }
+        override fun kick() { orb.kick() }
+        override fun scrollToEnd() { this@AssistantSession.scrollToEnd() }
+        override fun follow(charOffset: Int) { this@AssistantSession.follow(charOffset) }
+        override fun caption(answer: String, spokenEnd: Int) = this@AssistantSession.caption(answer, spokenEnd)
+        override fun screenBitmap() = lastShot
+        override fun assistText() = lastAssist
+        override fun clearScreenCapture() { clearShot() }
+        override fun onRetrySpeak(answer: String, from: Int) { retry = Retry.Speak(answer, from) }
+        override fun onRetryAsk(said: String) { retry = Retry.Ask(said) }
+        override fun onRetryClear() { retry = Retry.None }
     }
 
     private fun stopAll() {
@@ -281,7 +353,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         action.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (p == Pending.RETRY) 16f else 14f)
         action.minHeight = Motion.minTouchPx(context)
         action.contentDescription = action.text
-        cont.visibility = if (p == Pending.LOGIN) View.GONE else View.VISIBLE
+        cont.visibility = View.GONE
     }
 
     private fun onAction() {
@@ -336,8 +408,8 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             }
             OrbView.Mode.SPEAKING -> { job?.cancel(); player.release(); retry = Retry.None; start() }
             OrbView.Mode.IDLE -> when (val r = retry) {
-                is Retry.Ask -> launch { askAndSpeak(r.said) }
-                is Retry.Speak -> launch { speak(r.answer, r.from) }
+                is Retry.Ask -> launch { voice.askAndSpeak(r.said); voice.followUp() }
+                is Retry.Speak -> launch { voice.speak(r.answer, r.from) }
                 Retry.None -> start()
             }
         }
@@ -431,115 +503,7 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
             setAction(Pending.MIC)
             return
         }
-        launch { converse() }
-    }
-
-    private suspend fun converse() {
-        val audio = listen() ?: return
-        orb.mode = OrbView.Mode.THINKING
-        reply.text = "聽聽看你說了什麼…"
-        note("stt")
-        val said = try {
-            VoiceChat.withRetry(2, onRetry = { n, e -> note("stt retry$n ${e.javaClass.simpleName}") }) { VoiceChat.speechToText(audio) }
-        } finally {
-            audio.delete()
-        }
-        note("heard ${said.length}")
-        heard.text = said
-        askAndSpeak(said)
-    }
-
-    private suspend fun askAndSpeak(said: String) {
-        heard.text = said
-        retry = Retry.Ask(said)
-        orb.mode = OrbView.Mode.THINKING
-        reply.text = "想一下…"
-        note("chat")
-        val answer = ask(said)
-        note("answer ${answer.length}")
-        retry = Retry.None
-        speak(answer, 0)
-    }
-
-    /** Records until ~1.2 s of quiet after speech, a tap on the orb, or 30 s. Null when nothing was said. */
-    private suspend fun listen(): File? {
-        finishListening = false
-        heard.text = ""
-        reply.text = "請說…"
-        try {
-            withContext(Dispatchers.IO) { recorder.start() }
-        } catch (e: Exception) {
-            recorder.cancel()
-            orb.mode = OrbView.Mode.IDLE
-            reply.text = "麥克風現在沒辦法用（可能有別的 App 在錄音），點語音球再試一次"
-            note("mic ${e.javaClass.simpleName}")
-            return null
-        }
-        note("listen")
-        orb.mode = OrbView.Mode.LISTENING
-        val ep = Endpointer()
-        recorder.amplitude() // reset peak
-        while (currentCoroutineContextActive()) {
-            delay(Endpointer.TICK)
-            val amp = recorder.amplitude()
-            orb.level = (((log10(amp + 1.0) - 2.4) / 2.0).coerceIn(0.0, 1.0)).toFloat()
-            val v = ep.feed(amp)
-            if (finishListening || v == Endpointer.Verdict.END) break
-            if (v == Endpointer.Verdict.NOTHING) {
-                recorder.cancel()
-                orb.level = 0f
-                orb.mode = OrbView.Mode.IDLE
-                reply.text = "沒有聽到聲音，點語音球再說一次"
-                note("silence")
-                return null
-            }
-        }
-        orb.level = 0f
-        val f = withContext(Dispatchers.IO) { recorder.stop() }
-        if (f == null) {
-            orb.mode = OrbView.Mode.IDLE
-            reply.text = "太短了，點語音球再說一次"
-            note("short")
-        }
-        return f
-    }
-
-    private suspend fun currentCoroutineContextActive() = kotlin.coroutines.coroutineContext.isActive
-
-    /** Streams the agent's answer; returns what to read aloud (the text after its last tool call). */
-    private suspend fun ask(message: String): String {
-        val all = StringBuilder()
-        var sinceTool = StringBuilder()
-        var error: String? = null
-        var needsConfirm = false
-        var done = false
-        VoiceChat.stream(message, conversationId).collect { ev ->
-            when (ev.optString("type")) {
-                "meta" -> ev.optString("conversationId").takeIf { it.isNotBlank() && it != "null" }?.let { conversationId = it }
-                "delta" -> {
-                    val t = ev.optString("text")
-                    all.append(t)
-                    sinceTool.append(t)
-                    val live = Speech.clean(sinceTool.toString())
-                    if (live.isNotBlank()) { reply.text = live; scrollToEnd() }
-                }
-                "tool" -> if (ev.optString("status") == "start") {
-                    sinceTool = StringBuilder()
-                    reply.text = "正在查資料…"
-                    note("tool ${ev.optString("name")}")
-                }
-                "confirm" -> needsConfirm = true
-                "error" -> error = ev.optString("message").ifBlank { "代理人出了點問題" }
-                "done" -> done = true
-            }
-        }
-        var answer = Speech.clean(sinceTool.toString()).ifBlank { Speech.clean(all.toString()) }
-        if (needsConfirm) answer = (answer + " 這個操作需要你確認，請在 App 中繼續。").trim()
-        if (answer.isBlank()) {
-            throw ApiException(502, error ?: if (done) "這次沒有想出答案" else "連線中斷了")
-        }
-        if (!done) note("stream cut")
-        return answer
+        launch { voice.converse() }
     }
 
     private fun scrollToEnd() = replyScroll.post { replyScroll.smoothScrollTo(0, reply.height) }
@@ -550,91 +514,6 @@ class AssistantSession(context: Context) : VoiceInteractionSession(context) {
         val line = layout.getLineForOffset(charOffset.coerceIn(0, reply.text.length))
         val y = layout.getLineTop(line) + reply.paddingTop - replyScroll.height / 3
         replyScroll.smoothScrollTo(0, y.coerceAtLeast(0))
-    }
-
-    /**
-     * Reads [answer] aloud from piece [from] on. The voice is fetched piece by piece (short pieces come back fast and
-     * rarely fail; a long one could take 10 s+ or time out on the server), the next piece is fetched while the current
-     * one plays, and every piece is retried. If a piece still fails, the text stays on screen with a short reason and
-     * a tap on the orb continues from that piece.
-     */
-    private suspend fun speak(answer: String, from: Int) {
-        // The voice reads up to ~1200 characters (cut at a sentence end); the screen always shows the whole answer.
-        val spoken = Speech.clip(answer, 1200).removeSuffix("…")
-        val pieces = Speech.chunks(spoken)
-        val starts = IntArray(pieces.size + 1).also { a -> for (k in pieces.indices) a[k + 1] = a[k] + pieces[k].length }
-        retry = Retry.Speak(answer, from)
-        reply.text = caption(answer, starts[from.coerceIn(0, pieces.size)])
-        if (from == 0) replyScroll.post { replyScroll.scrollTo(0, 0) }
-        if (pieces.isEmpty()) { orb.mode = OrbView.Mode.IDLE; retry = Retry.None; return }
-        orb.mode = OrbView.Mode.THINKING
-        val muted = player.muted()
-        if (muted) note("muted")
-        coroutineScope {
-            // Each fetch keeps its own failure (Result) so a failed prefetch doesn't cut off the piece that is playing.
-            fun fetch(k: Int): Deferred<Result<TtsClip>> = async {
-                try {
-                    Result.success(
-                        // The server already retries a stalled synthesis (up to ~25 s for a short piece); one more try here
-                        // covers a dropped connection.
-                        VoiceChat.withRetry(2, onRetry = { n, e -> note("tts$k retry$n ${e.javaClass.simpleName}") }) {
-                            withTimeoutOrNull(38_000L) { VoiceChat.textToSpeech(pieces[k]) }
-                                ?: throw ApiException(504, "語音太久沒出來")
-                        },
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    Result.failure(e)
-                }
-            }
-            var next: Deferred<Result<TtsClip>>? = fetch(from)
-            for (k in from until pieces.size) {
-                retry = Retry.Speak(answer, k)
-                val got = next!!.await()
-                next = if (k + 1 < pieces.size) fetch(k + 1) else null
-                val err = got.exceptionOrNull()
-                if (err is ApiException && err.code == 400) {
-                    // Nothing speakable in this piece (only symbols/emoji): skip it silently.
-                    note("skip$k")
-                    continue
-                }
-                val clip = got.getOrElse { e ->
-                    next?.cancel()
-                    reply.text = caption(answer, starts[k])
-                    throw e
-                }
-                note("say$k ${pieces[k].length}")
-                orb.mode = OrbView.Mode.SPEAKING
-                if (muted && k == from) heard.text = "媒體音量是 0，調大聲才聽得到"
-                var last = -1
-                val n = clip.alignment.characters.size
-                try {
-                    player.play(clip) { sec, dur ->
-                        // Highlight by how far through this piece the voice is (alignment when we have it, else time).
-                        val frac = if (n > 0) (clip.alignment.indexAt(sec) + 1).toDouble() / n else if (dur > 0) sec / dur else 0.0
-                        val pos = starts[k] + (pieces[k].length * frac.coerceIn(0.0, 1.0)).toInt()
-                        if (pos != last) {
-                            last = pos
-                            orb.kick()
-                            reply.text = caption(answer, pos)
-                            follow(pos)
-                        }
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    next?.cancel()
-                    throw e
-                }
-            }
-        }
-        player.release()
-        retry = Retry.None
-        orb.mode = OrbView.Mode.IDLE
-        note("spoken")
-        // Done: the full answer, all in the normal colour.
-        reply.text = answer
     }
 
     /** The whole answer with the first [spokenEnd] characters in the text colour and the rest dimmed. */
