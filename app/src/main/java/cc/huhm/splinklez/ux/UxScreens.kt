@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import cc.huhm.splinklez.BuildConfig
 import cc.huhm.splinklez.announce.openLink
 import cc.huhm.splinklez.data.HOME_CARDS
+import cc.huhm.splinklez.announce.LegalActivity
+import cc.huhm.splinklez.announce.UpdateLogActivity
 import cc.huhm.splinklez.extras.Net
 import cc.huhm.splinklez.ui.Ink
 import cc.huhm.splinklez.ui.SpzKicker
@@ -173,6 +175,14 @@ class PrivacyActivity : ComponentActivity() {
                     }, onNo = { confirm = "" })
                 }
                 Spacer(Modifier.height(20.dp))
+                Text("本報與條款", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
+                Text("隱私權政策、服務條款與更新日誌，都在 App 裡開啟。", style = Type.small)
+                Spacer(Modifier.height(6.dp))
+                Text("隱私權政策", style = Type.body, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { LegalActivity.open(this@PrivacyActivity, "隱私權政策", "/privacy") }.padding(vertical = 8.dp))
+                Text("服務條款", style = Type.body, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { LegalActivity.open(this@PrivacyActivity, "服務條款", "/terms") }.padding(vertical = 8.dp))
+                Text("更新日誌", style = Type.body, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { startActivity(Intent(this@PrivacyActivity, UpdateLogActivity::class.java)) }.padding(vertical = 8.dp))
+                Text("Splinklez ${cc.huhm.splinklez.BuildConfig.VERSION_NAME}", style = Type.small, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                Spacer(Modifier.height(12.dp))
                 Text("刪除帳號", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
                 Text("會永久刪除帳號、對話、記憶、推播裝置、感測器、連接工具，以及這個帳號在本服務的所有資料，然後登出。同一組 Google 帳號之後可以重新註冊。", style = Type.small)
                 Spacer(Modifier.height(8.dp))
