@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import cc.huhm.splinklez.sensor.SensorService
 import cc.huhm.splinklez.assistant.Reminders
+import cc.huhm.splinklez.assistant.WakeWordService
 
 /** Re-arms the opt-in foreground services after a reboot or an app update. */
 class BootReceiver : BroadcastReceiver() {
@@ -13,6 +14,7 @@ class BootReceiver : BroadcastReceiver() {
             JapanEewService.apply(context)
             SensorService.apply(context)
             Reminders.rescheduleAll(context)
+            WakeWordService.apply(context)
         }
     }
 }

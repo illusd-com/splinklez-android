@@ -7,6 +7,7 @@ import cc.huhm.splinklez.alerts.Push
 import cc.huhm.splinklez.announce.AnnouncementEntry
 import cc.huhm.splinklez.announce.AnnouncementPopup
 import cc.huhm.splinklez.assistant.AgentHooks
+import cc.huhm.splinklez.assistant.WakeWordService
 import cc.huhm.splinklez.data.Graph
 import cc.huhm.splinklez.location.AutoLocate
 import cc.huhm.splinklez.location.LocateHooks
@@ -35,6 +36,7 @@ class SplinklezApp : Application() {
         safe("locateHooks") { LocateHooks.install(this) }
         safe("autoLocate") { AutoLocate.start(this) }
         safe("agentHooks") { AgentHooks.install(this) }
+        safe("wakeWord") { WakeWordService.apply(this) }
     }
 
     private fun safe(name: String, block: () -> Unit) {

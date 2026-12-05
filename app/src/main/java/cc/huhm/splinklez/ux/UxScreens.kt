@@ -5,6 +5,7 @@ import android.app.ActivityOptions
 import android.content.Intent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
+import cc.huhm.splinklez.assistant.AssistantSetupActivity
 import cc.huhm.splinklez.auth.GoogleAuth
 import cc.huhm.splinklez.polish.ConfirmRow
 import cc.huhm.splinklez.polish.SourceLine
@@ -174,6 +175,10 @@ class PrivacyActivity : ComponentActivity() {
                         }
                     }, onNo = { confirm = "" })
                 }
+                Spacer(Modifier.height(20.dp))
+                Text("語音助理", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
+                Text("喚醒詞、預設數位助理，以及叫我時可不可以看螢幕，都在語音設定裡開關。", style = Type.small)
+                Text("開啟語音設定", style = Type.body, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { startActivity(Intent(this@PrivacyActivity, AssistantSetupActivity::class.java)) }.padding(vertical = 8.dp))
                 Spacer(Modifier.height(20.dp))
                 Text("本報與條款", style = Type.serifBody.copy(fontWeight = FontWeight.SemiBold))
                 Text("隱私權政策、服務條款與更新日誌，都在 App 裡開啟。", style = Type.small)
