@@ -45,6 +45,7 @@ import cc.huhm.splinklez.announce.LegalActivity
 import cc.huhm.splinklez.announce.UpdateLogActivity
 import cc.huhm.splinklez.assistant.AgentCalendarActivity
 import cc.huhm.splinklez.assistant.AgentRolesActivity
+import cc.huhm.splinklez.assistant.AssistantSetupActivity
 import cc.huhm.splinklez.assistant.LookActivity
 import cc.huhm.splinklez.ux.CardArrangeActivity
 import cc.huhm.splinklez.ux.NewsDeskActivity
@@ -151,6 +152,7 @@ object HomeExtras {
             RowItem("行事曆") { ctx.startActivity(Intent(ctx, AgentCalendarActivity::class.java)) }
             RowItem("代理人工具") { ctx.startActivity(Intent(ctx, AgentConnectActivity::class.java)) }
             Group("設定")
+            RowItem("語音助理") { ctx.startActivity(Intent(ctx, AssistantSetupActivity::class.java)) }
             RowItem("調整卡片") { ctx.startActivity(Intent(ctx, CardArrangeActivity::class.java)) }
             RowItem("資料與隱私") { ctx.startActivity(Intent(ctx, PrivacyActivity::class.java)) }
             RowItem("隱私權政策") { LegalActivity.open(ctx, "隱私權政策", "/privacy") }
