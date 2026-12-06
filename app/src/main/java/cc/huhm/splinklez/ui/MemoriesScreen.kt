@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.huhm.splinklez.data.Memories
 import cc.huhm.splinklez.data.Memory
 import cc.huhm.splinklez.extras.Net
@@ -39,9 +40,11 @@ import java.time.format.DateTimeFormatter
 /**
  * Replaces the recovered MemoriesScreen (same name and signature) so the 記事本 tab
  * can edit and delete a memory inline, with a live preview and a clear confirm.
+ * AppRoot and the agent 記憶 tab call MemoriesScreen() with a null vm and the
+ * Compose default bit set, so the ViewModel must be created here via viewModel().
  */
 @Composable
-fun MemoriesScreen(vm: MemoriesViewModel) {
+fun MemoriesScreen(vm: MemoriesViewModel = viewModel()) {
     val state by vm.state.collectAsState()
     val clearing by vm.clearing.collectAsState()
     val deleting by vm.deleting.collectAsState()
