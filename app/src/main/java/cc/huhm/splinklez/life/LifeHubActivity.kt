@@ -12,7 +12,7 @@ import cc.huhm.splinklez.extras.header
 import cc.huhm.splinklez.extras.rise
 
 /**
- * 生活工具目錄：20 項分組直向排列，點進去開對應頁（番茄鐘為原生，其餘為網站 embed）。
+ * 生活工具目錄：20 項分組直向排列，點進去開對應的原生頁面（番茄鐘可離線使用）。
  */
 class LifeHubActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
