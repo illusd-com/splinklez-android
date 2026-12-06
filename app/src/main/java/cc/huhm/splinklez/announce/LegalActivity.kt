@@ -3,49 +3,31 @@ package cc.huhm.splinklez.announce
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.LinearLayout
-import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
-import cc.huhm.splinklez.BuildConfig
-import cc.huhm.splinklez.extras.WebPane
-import cc.huhm.splinklez.extras.header
+import android.text.util.Linkify
+import cc.huhm.splinklez.extras.PageActivity
+import cc.huhm.splinklez.extras.rise
 
-/** In-app viewer for public site documents (隱私權政策、服務條款). Does not open the system browser. */
-class LegalActivity : ComponentActivity() {
-    private var pane: WebPane? = null
-
+/**
+ * 隱私權政策與服務條款，內建在 App 裡的原生畫面（不是網頁）。文字與網站 /privacy、/terms 同一份來源。
+ */
+class LegalActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "說明" }
-        val path = intent.getStringExtra(EXTRA_PATH).orEmpty().ifBlank { "/privacy" }
-        val ui = Ui(this)
-        ui.styleWindow(this)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg) }
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val p = ui.px(20f)
-            setPadding(p, ui.px(14f), p, ui.px(4f))
+        val path = intent.getStringExtra(EXTRA_PATH).orEmpty()
+        val terms = path.startsWith("/terms")
+        val title = if (terms) "服務條款" else "隱私權政策"
+        val body = frame("本報", "生效日期　" + if (terms) LegalText.TERMS_EFFECTIVE else LegalText.PRIVACY_EFFECTIVE, title)
+        val blocks = if (terms) LegalText.terms else LegalText.privacy
+        var i = 0
+        for (b in blocks) {
+            when (b) {
+                is LegalBlock.H -> body.add(tv(b.text, 19f, bold = true, serif = true).also { rise(it, i++, ui) }, 22f)
+                is LegalBlock.P -> body.add(tv(b.text, 15f).also { Linkify.addLinks(it, Linkify.WEB_URLS or Linkify.EMAIL_ADDRESSES); it.setLinkTextColor(ui.palette.accent) }, 8f)
+                is LegalBlock.L -> for (it in b.items) body.add(tv("・$it", 15f).also { v -> Linkify.addLinks(v, Linkify.WEB_URLS or Linkify.EMAIL_ADDRESSES); v.setLinkTextColor(ui.palette.accent); v.setPadding(ui.px(4f), 0, 0, 0) }, 6f)
+            }
         }
-        header(top, ui, "本報", "在 App 裡閱讀", title) { finish() }
-        root.addView(top, ui.lp())
-        root.setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION")
-            v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
-        val p = WebPane(this, ui, signedIn = false)
-        pane = p
-        root.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        val sep = if (path.contains("?")) "&" else "?"
-        p.load("${BuildConfig.API_BASE}$path${sep}embed=1")
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (p.web.canGoBack()) p.web.goBack() else finish() }
-        })
-        setContentView(root)
+        body.add(tv("本頁為 App 內建文字，網站上的最新版在 splinklez.huhm.cc/" + if (terms) "terms" else "privacy", 12f, dim = true), 22f)
     }
-
-    override fun onDestroy() { pane?.destroy(); super.onDestroy() }
 
     companion object {
         const val EXTRA_TITLE = "title"

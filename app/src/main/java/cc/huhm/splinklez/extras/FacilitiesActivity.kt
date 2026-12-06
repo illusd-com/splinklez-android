@@ -32,15 +32,13 @@ import kotlin.math.round
 
 /**
  * 防災設施地圖: nearest 避難收容處所 / AED / 公廁 from /api/facilities.
- * Top to bottom (one vertical LinearLayout, nothing stacked): header, filter chips, status line, map (WebView of
- * /facilities?embed=1, fixed height), then a scrolling list with distance; tap a row to navigate (geo: intent).
+ * Top to bottom (one vertical LinearLayout, nothing stacked): header, filter chips, status line, then a scrolling list with distance; tap a row to navigate (geo: intent, opens the maps app).
  * The location stays on the phone; only coordinates rounded to 3 decimals (~100 m) are sent.
  */
 class FacilitiesActivity : ComponentActivity() {
     private lateinit var ui: Ui
     private lateinit var chips: LinearLayout
     private lateinit var status: android.widget.TextView
-    private lateinit var map: WebPane
     private lateinit var list: LinearLayout
     private val kinds = linkedMapOf("shelter" to true, "aed" to true, "toilet" to true)
     private val labels = mapOf("shelter" to "避難收容處所", "aed" to "AED", "toilet" to "公廁")
@@ -63,8 +61,6 @@ class FacilitiesActivity : ComponentActivity() {
         status = ui.text("定位中…", 13f, ui.palette.dim)
         top.addView(status, ui.lp(top = 8f))
         root.addView(top, ui.lp())
-        map = WebPane(this, ui)
-        root.addView(map, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.px(280f)).apply { topMargin = ui.px(10f) })
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; val p = ui.px(20f); setPadding(p, ui.px(4f), p, ui.px(120f)) }
         root.addView(ScrollView(this).apply { addView(list); isFillViewport = true }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.setOnApplyWindowInsetsListener { v, insets ->
@@ -77,8 +73,6 @@ class FacilitiesActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) locate()
         else askPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
-
-    override fun onDestroy() { map.destroy(); super.onDestroy() }
 
     private fun drawChips() {
         chips.removeAllViews()
@@ -135,7 +129,6 @@ class FacilitiesActivity : ComponentActivity() {
     private fun load() {
         val p = at ?: return
         val sel = kinds.filterValues { it }.keys.joinToString(",")
-        map.load("${BuildConfig.API_BASE}/facilities?embed=1&lat=${p.first}&lon=${p.second}&kinds=$sel")
         job?.cancel()
         list.removeAllViews()
         repeat(3) { i -> list.addView(skeleton(i), ui.lp(h = ui.px(46f), top = 10f)) }
@@ -210,7 +203,7 @@ class FacilitiesActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, ui.px(10f), 0, ui.px(10f))
             isClickable = true
-            setOnClickListener { map.js("window.spzFocus && window.spzFocus($lat,$lon)") }
+            setOnClickListener { navigate(lat, lon, name) }
         }
         val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

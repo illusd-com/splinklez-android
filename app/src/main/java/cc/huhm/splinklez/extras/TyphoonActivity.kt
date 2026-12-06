@@ -21,7 +21,7 @@ import java.time.ZoneId
 
 /**
  * 颱風路徑潛勢與暴風圈侵襲機率. One vertical column inside a ScrollView:
- * header → map (WebView of /typhoon?embed=1, only while a storm is active) → county picker → township list.
+ * header → active storms (name, position, wind, pressure; native) → county picker → township list.
  * Every load times out into 「讀取逾時」+ 重試; no storm / no product gives an explicit empty note.
  */
 class TyphoonActivity : ComponentActivity() {
@@ -29,7 +29,6 @@ class TyphoonActivity : ComponentActivity() {
     private lateinit var col: LinearLayout
     private lateinit var mapBox: LinearLayout
     private lateinit var probBox: LinearLayout
-    private var map: WebPane? = null
     private var county = "臺北市"
     private var job: Job? = null
 
@@ -66,8 +65,6 @@ class TyphoonActivity : ComponentActivity() {
         loadProb()
     }
 
-    override fun onDestroy() { map?.destroy(); super.onDestroy() }
-
     private fun fresh(iso: String): Boolean = runCatching {
         System.currentTimeMillis() - OffsetDateTime.parse(iso).toInstant().toEpochMilli() < 18 * 3600_000L
     }.getOrElse { runCatching { System.currentTimeMillis() - java.time.Instant.parse(iso).toEpochMilli() < 18 * 3600_000L }.getOrDefault(true) }
@@ -85,15 +82,27 @@ class TyphoonActivity : ComponentActivity() {
                     mapBox.addView(ui.text("目前西北太平洋沒有中央氣象署發布路徑的熱帶性低氣壓或颱風。", 15f, serif = true), ui.lp())
                     return@launch
                 }
-                for (c in active) {
+                for ((i, c) in active.withIndex()) {
                     val name = if (c.optString("tyNo").isNotBlank() && c.optString("tyNo") != "null") "第 ${c.optString("tyNo")} 號颱風 ${c.optString("cwaName")}" else "熱帶性低氣壓 ${c.optString("cwaName")}"
-                    mapBox.addView(ui.text(name, 17f, bold = true, serif = true), ui.lp(top = 4f))
+                    val card = LinearLayout(this@TyphoonActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ui.px(8f), 0, ui.px(8f)) }
+                    card.addView(ui.text(name, 17f, bold = true, serif = true))
+                    val l = c.optJSONObject("latest")
+                    if (l != null) {
+                        val parts = mutableListOf<String>()
+                        parts += "中心 %.1f°N %.1f°E".format(l.optDouble("lat"), l.optDouble("lon"))
+                        if (!l.isNull("wind")) parts += "近中心最大風速 ${l.optInt("wind")} 公尺/秒"
+                        if (!l.isNull("pressure")) parts += "中心氣壓 ${l.optInt("pressure")} 百帕"
+                        val mv = l.optString("movingText").takeIf { it.isNotBlank() && it != "null" }
+                        if (mv != null) parts += mv
+                        card.addView(ui.text(parts.joinToString("　"), 13.5f, ui.palette.dim), ui.lp(top = 3f))
+                    }
+                    mapBox.addView(card, ui.lp(top = 4f))
+                    rise(card, i, ui)
                 }
-                val pane = WebPane(this@TyphoonActivity, ui)
-                map = pane
-                mapBox.addView(pane, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.px(420f)).apply { topMargin = ui.px(8f) })
-                pane.load("${BuildConfig.API_BASE}/typhoon?embed=1")
-                mapBox.addView(ui.text("淡紅色帶是路徑潛勢（各預測點 70% 機率半徑連起來的範圍），深淺色塊是七級風暴風圈侵襲機率。資料：中央氣象署。", 12f, ui.palette.dim), ui.lp(top = 6f))
+                mapBox.addView(ui.button("在地圖上看路徑（開啟瀏覽器）", false) {
+                    runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("${BuildConfig.API_BASE}/typhoon"))) }
+                }, ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, top = 10f))
+                mapBox.addView(ui.text("路徑潛勢圖在網頁上，這裡只列出位置與強度。資料：中央氣象署。", 12f, ui.palette.dim), ui.lp(top = 6f))
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
                 mapBox.removeAllViews()
