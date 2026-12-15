@@ -51,6 +51,7 @@ class NewsArticleActivity : ComponentActivity() {
             var bilingual by remember { mutableStateOf(true) }
             val scroll = rememberScrollState()
             val scope = rememberCoroutineScope()
+            val adState = rememberAds()
             LaunchedEffect(id, tick) {
                 if (id.isBlank()) { err = "這則新聞暫時讀不到"; return@LaunchedEffect }
                 runCatching { Graph.api.newsArticle(id) }
@@ -99,6 +100,7 @@ class NewsArticleActivity : ComponentActivity() {
                                 Text("查證來源 →", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.heightIn(min = 48.dp).clickable { openLink(this@NewsArticleActivity, url) }.padding(8.dp))
                             }
                             SourceLine(a.attribution.ifBlank { "Taiwan INFO" })
+                            ArticleAd(adState, (a.item.title) + (a.item.categoryName ?: ""))
                             Spacer(Modifier.height(24.dp))
                         }
                         if (scroll.value > 200) {

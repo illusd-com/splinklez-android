@@ -305,6 +305,7 @@ class NewsDeskActivity : ComponentActivity() {
             } }
             val paged = rememberPaged(10)
             val scroll = rememberScrollState()
+            val adState = rememberAds() // Splinklez Ads: guests always, accounts only in their first 5 days (decided by the server)
             LaunchedEffect(items) { paged.reset() }
             Screen("新聞", "搜尋、分類與收藏", onBack = { finish() }, scroll = scroll) {
                 TwinfoLiveCard()
@@ -332,7 +333,7 @@ class NewsDeskActivity : ComponentActivity() {
                 if (err != null) Text(err!!, style = Type.small)
                 else if (items.isEmpty()) Text(if (tab == "saved") "還沒有收藏的新聞。" else if (q.isNotBlank()) "找不到相符的新聞。" else "目前沒有新聞。", style = Type.small)
                 val page = paged.of(items)
-                page.shown.forEach { n ->
+                page.shown.forEachIndexed { idx, n ->
                     val id = n.optString("id")
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable {
                         val go = Intent(this@NewsDeskActivity, NewsArticleActivity::class.java).putExtra(NewsArticleActivity.EXTRA_ID, id)
@@ -353,6 +354,7 @@ class NewsDeskActivity : ComponentActivity() {
                             if (n.optString("link").isNotBlank()) Text("原始來源", style = Type.small.copy(color = Ink.Lacquer), modifier = Modifier.clickable { openLink(this@NewsDeskActivity, n.optString("link")) })
                         }
                     }
+                    if (tab == "feed") FeedAd(adState, idx)
                 }
                 ListMore(hasMore = page.hasMore, showTop = scroll.value > 200 || page.shown.size > 10, onMore = paged.loadMore, onTop = { scope.launch { scroll.animateScrollTo(0) } })
                 SourceLine("Taiwan INFO。資料由 Taiwan INFO 提供，非本報採訪。")
