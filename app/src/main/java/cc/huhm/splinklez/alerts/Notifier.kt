@@ -81,7 +81,7 @@ object Notifier {
                     setShowBadge(false)
                 },
                 NotificationChannel(CH_COMMUNITY, "社區：有人提到你與公告", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Communityeom 裡有人 @ 你，或頻道發布公告。"
+                    description = "Commons 裡有人 @ 你，或頻道發布公告。"
                 },
                 NotificationChannel(CH_ENGAGE, "每日提醒", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "早安天氣、新聞重點、明日天氣、下雨與閃電提醒、排程任務結果。每天最多 3 則，22:00–07:00 不送。"

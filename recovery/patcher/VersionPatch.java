@@ -14,6 +14,7 @@ import org.objectweb.asm.tree.*;
 public class VersionPatch {
     static final String OLD_NAME = "1.1.0";
     static final int OLD_CODE = 10;
+    static final java.util.regex.Pattern BRAND = java.util.regex.Pattern.compile("communityeom|communeon", java.util.regex.Pattern.CASE_INSENSITIVE);
     // Methods whose literal 10 is the app's own versionCode (checked: the only int 10s in them),
     // plus any 10 compared with getMinSupportedVersionCode() (AppRootKt.Shell). 4 in total.
     static final Map<String, String> CODE_METHODS = Map.of(
@@ -253,7 +254,7 @@ public class VersionPatch {
 
     public static void main(String[] a) throws Exception {
         String name = a[2]; int code = Integer.parseInt(a[3]);
-        int strings = 0, ints = 0, hooks = 0;
+        int strings = 0, ints = 0, hooks = 0, renamed = 0;
         try (ZipInputStream in = new ZipInputStream(new FileInputStream(a[0]));
              ZipOutputStream out = new ZipOutputStream(new FileOutputStream(a[1]))) {
             ZipEntry e;
@@ -297,7 +298,12 @@ public class VersionPatch {
                             if (n instanceof LdcInsnNode l && l.cst instanceof String s && s.contains(OLD_NAME)) {
                                 String t = s.replace(OLD_NAME + "（" + OLD_CODE + "）", name + "（" + code + "）").replace(OLD_NAME, name);
                                 l.cst = t; strings++; changed = true;
-                            } else if (n instanceof IntInsnNode i && i.getOpcode() == Opcodes.BIPUSH && i.operand == OLD_CODE
+                            }
+                            // 1.6.5: rename the old community brand (Communityeom / Communeon) to Commons in recovered UI strings.
+                            if (n instanceof LdcInsnNode l2 && l2.cst instanceof String s2 && BRAND.matcher(s2).find()) {
+                                l2.cst = BRAND.matcher(s2).replaceAll("Commons"); renamed++; changed = true;
+                            }
+                            if (n instanceof IntInsnNode i && i.getOpcode() == Opcodes.BIPUSH && i.operand == OLD_CODE
                                     && (codeHere || comparesWithMinSupported(i))) {
                                 m.instructions.set(i, code <= 127 ? new IntInsnNode(Opcodes.BIPUSH, code) : new IntInsnNode(Opcodes.SIPUSH, code));
                                 ints++; changed = true;
@@ -317,6 +323,8 @@ public class VersionPatch {
         }
         System.out.println("version patch -> " + name + " (" + code + "): " + strings + " strings, " + ints + " version-code literals");
         System.out.println("hooks: " + hooks);
+        System.out.println("brand rename -> Commons: " + renamed + " strings");
+        if (renamed != 2) throw new IllegalStateException("expected 2 recovered brand strings, got " + renamed);
         if (hooks != 8) throw new IllegalStateException("expected 8 hooks (Alerts, Trend, Ticker, Weather, NewsLive, ChatBind, MessageFail, VmFail), got " + hooks);
         if (ints != 4) throw new IllegalStateException("expected 4 version-code literals, got " + ints);
     }
