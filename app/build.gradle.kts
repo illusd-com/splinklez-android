@@ -24,8 +24,8 @@ android {
         applicationId = "cc.huhm.splinklez"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "1.6.5"
+        versionCode = 39
+        versionName = "1.6.6"
 
         buildConfigField("String", "API_BASE", "\"https://splinklez.huhm.cc\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"\"")
@@ -103,6 +103,7 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
 }

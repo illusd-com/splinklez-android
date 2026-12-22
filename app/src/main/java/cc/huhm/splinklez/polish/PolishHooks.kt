@@ -30,6 +30,7 @@ import cc.huhm.splinklez.ui.ChatViewModel
 import cc.huhm.splinklez.ui.Ink
 import cc.huhm.splinklez.ui.Type
 import cc.huhm.splinklez.ui.VmRun
+import cc.huhm.splinklez.newspaper.NewspaperHomeCard
 import cc.huhm.splinklez.ux.TwinfoLiveCard
 
 /**
@@ -168,5 +169,6 @@ fun SpzNewsLive() {
     // Always emit a single Column so the hook cannot leave NewsPanel with a broken slot table.
     Column(Modifier.fillMaxWidth()) {
         if (!LaunchGuard.isSafe && HookGuard.on(HookGuard.NEWS_LIVE)) TwinfoLiveCard()
+        if (!LaunchGuard.isSafe) NewspaperHomeCard()
     }
 }

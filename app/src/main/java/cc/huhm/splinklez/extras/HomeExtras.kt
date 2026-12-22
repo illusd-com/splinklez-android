@@ -48,6 +48,7 @@ import cc.huhm.splinklez.assistant.AgentRolesActivity
 import cc.huhm.splinklez.assistant.AssistantSetupActivity
 import cc.huhm.splinklez.assistant.LookActivity
 import cc.huhm.splinklez.ux.CardArrangeActivity
+import cc.huhm.splinklez.newspaper.NewspaperActivity
 import cc.huhm.splinklez.ux.NewsDeskActivity
 import cc.huhm.splinklez.ux.PrivacyActivity
 import cc.huhm.splinklez.life.LifeHubActivity
@@ -140,6 +141,7 @@ object HomeExtras {
             RowItem("公告") { ctx.startActivity(Intent(ctx, AnnouncementActivity::class.java)) }
             RowItem("更新日誌") { ctx.startActivity(Intent(ctx, UpdateLogActivity::class.java)) }
             RowItem("新聞") { ctx.startActivity(Intent(ctx, NewsDeskActivity::class.java)) }
+            RowItem("今日報紙") { ctx.startActivity(Intent(ctx, NewspaperActivity::class.java)) }
             Group("防災與生活")
             RowItem("颱風潛勢") { ctx.startActivity(Intent(ctx, TyphoonActivity::class.java)) }
             RowItem("防災設施") { ctx.startActivity(Intent(ctx, FacilitiesActivity::class.java)) }
