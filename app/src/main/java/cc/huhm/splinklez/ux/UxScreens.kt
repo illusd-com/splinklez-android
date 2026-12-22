@@ -309,6 +309,9 @@ class NewsDeskActivity : ComponentActivity() {
             LaunchedEffect(items) { paged.reset() }
             Screen("新聞", "搜尋、分類與收藏", onBack = { finish() }, scroll = scroll) {
                 TwinfoLiveCard()
+                Text("今日報紙 →", style = Type.small.copy(color = Ink.Lacquer, fontWeight = FontWeight.SemiBold), modifier = Modifier.heightIn(min = 48.dp).clickable {
+                    startActivity(Intent(this@NewsDeskActivity, cc.huhm.splinklez.newspaper.NewspaperActivity::class.java))
+                }.padding(vertical = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("最新", style = Type.small.copy(fontWeight = if (tab == "feed") FontWeight.SemiBold else FontWeight.Normal, color = Ink.Lacquer), modifier = Modifier.clickable { tab = "feed" })
                     Text("收藏", style = Type.small.copy(fontWeight = if (tab == "saved") FontWeight.SemiBold else FontWeight.Normal, color = Ink.Lacquer), modifier = Modifier.clickable { tab = "saved" })

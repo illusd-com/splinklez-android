@@ -273,6 +273,11 @@
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".newspaper.NewspaperActivity"
+            android:exported="false"
+            android:label="今日報紙"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
             android:name=".ux.NewsArticleActivity"
             android:exported="false"
             android:label="新聞"
