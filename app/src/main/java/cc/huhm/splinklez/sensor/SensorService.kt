@@ -106,7 +106,6 @@ class SensorService : Service(), SensorEventListener {
         applyWakePolicy()
         live.value = live.value.copy(state = "running")
         handler.postDelayed(heartbeat, 3000)
-        handler.postDelayed(livePoll, 5000)
         handler.postDelayed(ui, 500)
     }
 
@@ -175,26 +174,6 @@ class SensorService : Service(), SensorEventListener {
         live.value = live.value.copy(streaming = false)
     }
 
-    /** Asks the backend whether someone is watching this sensor live; every 10 s on power, 30 s on battery. */
-    private val livePoll = object : Runnable {
-        override fun run() {
-            val token = Graph.sensors.token ?: return
-            if (!streaming) {
-                net.execute {
-                    val (code, wanted) = Graph.api.sensorLiveWanted(token)
-                    handler.post {
-                        if (code == 401) {
-                            revokedRemotely()
-                        } else if (code in 200..299 && wanted) {
-                            startStreaming()
-                        }
-                    }
-                }
-            }
-            handler.postDelayed(this, if (live.value.charging) 10_000L else 30_000L)
-        }
-    }
-
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     /** Pushes detector readings to the UI twice a second. */
@@ -228,7 +207,21 @@ class SensorService : Service(), SensorEventListener {
                         revokedRemotely()
                         return@post
                     }
-                    if (code in 200..299 && res?.optBoolean("live") == true) startStreaming()
+                    if (code in 200..299 && res != null && res.has("live")) {
+                        if (res.optBoolean("live")) startStreaming() else stopStreaming()
+                    } else if (code in 200..299) {
+                        // Older servers omit "live" on POST; check GET once per heartbeat.
+                        net.execute {
+                            val (liveCode, wanted) = Graph.api.sensorLiveWanted(token)
+                            handler.post {
+                                if (liveCode == 401) {
+                                    revokedRemotely()
+                                } else if (liveCode in 200..299 && wanted) {
+                                    startStreaming()
+                                }
+                            }
+                        }
+                    }
                     live.value = live.value.copy(
                         lastReportAt = if (code in 200..299) System.currentTimeMillis() else live.value.lastReportAt,
                         online = code in 200..299,
